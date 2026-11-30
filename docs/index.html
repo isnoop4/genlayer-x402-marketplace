@@ -183,6 +183,8 @@
   .check b { font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
   .check small { color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
   .two-col { display: grid; gap: var(--s6); }
+  .src-note { margin: 0 0 var(--s3); padding: var(--s2) var(--s3); border-left: 3px solid var(--gold); background: rgba(255, 253, 245, .7); color: #3a3e4a; font-size: .86rem; }
+  .src-note[hidden] { display: none; }
   .more { margin-top: var(--s3); }
   .more summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--navy); padding: var(--s3) 0; min-height: 2.75rem; }
   .more[open] summary { margin-bottom: var(--s2); }
@@ -318,6 +320,7 @@
       <h2 id="market-h">Live listings</h2>
       <p>Titles, prices and verdicts are read directly from the contract each time this page loads.</p>
     </div>
+    <p class="src-note" id="src-market" hidden></p>
     <div class="tiles" id="stats" aria-label="Contract totals"></div>
     <h3 class="sub-head">Listings</h3>
     <div class="cards" id="listings"></div>
@@ -341,8 +344,10 @@
       <h2 id="escrow-h">Sellers are paid after the dispute window</h2>
       <p>Every payment is held by the contract. It is released after 24 hours, or sooner on a MATCH verdict. A MISMATCH or UNREACHABLE verdict freezes the payment, and <code>request_refund</code> returns the price of every unused call. Calls already delivered remain paid.</p>
     </div>
+    <p class="src-note" id="src-escrow" hidden></p>
     <div class="escrows" id="escrow"></div>
     <h3 class="sub-head">Latest purchases</h3>
+    <p class="src-note" id="src-purchases" hidden></p>
     <div class="rows" id="purchases"></div>
   </div>
 </section>
@@ -355,6 +360,7 @@
       <p>The buyer reserves a ticket and the gateway consumes it. The contract verifies the secret itself and rejects any ticket that has already been consumed, so a replay fails even through a different gateway.</p>
     </div>
     <h3 class="sub-head">Latest tickets</h3>
+    <p class="src-note" id="src-tickets" hidden></p>
     <div class="rows" id="tickets"></div>
   </div>
 </section>
@@ -399,7 +405,7 @@
       <ul>
         <li><a class="mono" href="https://explorer-studio.genlayer.com/address/0x08D144F944fB505830BB68eE408d168e92579A3F" target="_blank" rel="noopener noreferrer">0x08D144F944fB505830BB68eE408d168e92579A3F</a></li>
         <li>Deploy tx <a class="mono" href="https://explorer-studio.genlayer.com/tx/0x8d5efa3c67c754fd5598b3801e32b08e12e505084eb13821b035dc67cb1452d3" target="_blank" rel="noopener noreferrer">0x8d5efa3c…1452d3</a> (FINALIZED)</li>
-        <li>Previous contract <span class="mono">0x3B0850…55B4</span> (superseded)</li>
+        <li>Previous contract: <span class="mono">0x3B0850…55B4</span>, superseded</li>
       </ul>
     </div>
     <div>

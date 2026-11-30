@@ -304,8 +304,10 @@ frontend/index.html        gateway page; frontend/app.js its script
 docs/index.html            static Pages demo (live read, recorded fallback)
 docs/render.js             the only code that renders untrusted text
 docs/app.js                page logic: live read from the contract, recorded fallback
-docs/recorded.json         timeline, checks and fallback listings (built by tools/build-recorded.mjs)
+docs/live.js               the live read: one call at a time, retries, all-or-nothing per section
+docs/recorded.json         timeline, checks and the recorded state snapshot shown when the live read fails
 tools/build-recorded.mjs   regenerates docs/recorded.json from deployment.json and live-check-results.json
+tools/snapshot.mjs         read-only: stores the contract's public state in docs/recorded.json as the fallback snapshot
 tests/test_marketplace.py  21 direct-mode contract tests (gltest)
 tests/gateway.test.mjs     ticket ownership, replay, failed + concurrent consumption
 tests/server.test.mjs      HTTP-level checks against the real server

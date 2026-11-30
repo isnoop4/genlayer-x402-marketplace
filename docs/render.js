@@ -284,7 +284,9 @@
 
       var total = el(doc, "p", "escrow-total");
       total.appendChild(el(doc, "b", "", genText(addWei(e.held, e.available))));
-      total.appendChild(el(doc, "span", "", " owed to the seller"));
+      // The space is its own text node, so it survives copying and text extraction.
+      total.appendChild(doc.createTextNode(" "));
+      total.appendChild(el(doc, "span", "", "owed to the seller"));
       card.appendChild(total);
 
       var parts = [
@@ -392,7 +394,13 @@
     container.appendChild(first);
     if (rows.length <= max) return;
     var more = el(doc, "details", "more");
-    more.appendChild(el(doc, "summary", "", "Show " + (rows.length - max) + " more " + noun));
+    var hidden = rows.length - max;
+    var summary = el(doc, "summary", "", "Show " + hidden + " more " + noun);
+    more.appendChild(summary);
+    // The label follows the open state.
+    more.addEventListener("toggle", function () {
+      summary.textContent = more.open ? "Show fewer " + noun : "Show " + hidden + " more " + noun;
+    });
     var rest = el(doc, tag, cls);
     rows.slice(max).forEach(function (row) { rest.appendChild(row); });
     more.appendChild(rest);

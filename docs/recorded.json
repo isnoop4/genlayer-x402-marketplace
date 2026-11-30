@@ -341,5 +341,216 @@
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     }
-  ]
+  ],
+  "snapshot": {
+    "readAt": "2026-11-30T02:53:42.603Z",
+    "config": {
+      "version": "milestone-1",
+      "owner": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+      "gateway": "2b305bd6ca3ad70343d56721682a974f1c4ceaa4",
+      "dispute_window_seconds": 86400,
+      "subscription_calls": 30,
+      "max_tickets_per_reserve": 20,
+      "listings": 4,
+      "purchases": 3,
+      "tickets": 6,
+      "now": 1796007223
+    },
+    "contract_balance": "1700000000000000000",
+    "listings": [
+      {
+        "id": 1,
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "title": "BTC Price Snapshot",
+        "description": "Live Bitcoin price in USD from the CoinGecko public API (simple price endpoint). Returns the current BTC/USD price as JSON.",
+        "data_url": "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd",
+        "model": 0,
+        "price_wei": "1000000000000000000"
+      },
+      {
+        "id": 2,
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "title": "Jakarta Weather Now",
+        "description": "Current weather in Jakarta, Indonesia from the Open-Meteo public API: temperature, humidity, weather code and wind speed.",
+        "data_url": "https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.8&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+        "model": 1,
+        "price_wei": "100000000000000000"
+      },
+      {
+        "id": 3,
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "title": "Top Crypto Market Brief",
+        "description": "Top-2 crypto market-cap brief (Bitcoin and Ethereum) from the CoinGecko public markets API: current price, market cap and 24h change.",
+        "data_url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum&order=market_cap_desc&per_page=2&page=1",
+        "model": 2,
+        "price_wei": "2000000000000000000"
+      },
+      {
+        "id": 4,
+        "seller": "ed5ca52f01fdd43b1eef5fe0a082f18a1c1a75b5",
+        "title": "Gold Spot Price in IDR",
+        "description": "Daily gold spot price per gram in Indonesian rupiah (IDR) with the 24h change, as JSON.",
+        "data_url": "https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.8&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+        "model": 1,
+        "price_wei": "100000000000000000"
+      }
+    ],
+    "verdicts": {
+      "1": {
+        "verdict": "MATCH",
+        "confidence": 92,
+        "reason": "The fetched source is valid JSON containing a bitcoin.usd value of 59818, exactly the BTC/USD price field the listing promises.",
+        "checked_by": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "at": 1796004710
+      },
+      "2": null,
+      "3": null,
+      "4": {
+        "verdict": "MISMATCH",
+        "confidence": 96,
+        "reason": "The source is a live Open-Meteo weather response for Jakarta (temperature, humidity, weather code, wind speed) and contains no gold spot price, IDR values, or 24h change data.",
+        "checked_by": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "at": 1796004349
+      }
+    },
+    "escrow": [
+      {
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "escrow": {
+          "held": 300000000000000000,
+          "available": 0,
+          "withdrawable_now": 0,
+          "inside_window": 300000000000000000,
+          "frozen_by_verdict": 0,
+          "open_purchases": 1,
+          "next_release_at": 1796089869,
+          "now": 1796007240
+        }
+      },
+      {
+        "seller": "ed5ca52f01fdd43b1eef5fe0a082f18a1c1a75b5",
+        "escrow": {
+          "held": 0,
+          "available": 0,
+          "withdrawable_now": 0,
+          "inside_window": 0,
+          "frozen_by_verdict": 0,
+          "open_purchases": 0,
+          "next_release_at": 0,
+          "now": 1796007243
+        }
+      }
+    ],
+    "purchases": [
+      {
+        "id": 3,
+        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "listing_id": 4,
+        "seller": "ed5ca52f01fdd43b1eef5fe0a082f18a1c1a75b5",
+        "amount": 400000000000000000,
+        "units": 1,
+        "used": 1,
+        "at": 1796003528,
+        "state": "REFUNDED",
+        "refunded": 300000000000000000
+      },
+      {
+        "id": 2,
+        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "listing_id": 2,
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "amount": 300000000000000000,
+        "units": 3,
+        "used": 2,
+        "at": 1796003469,
+        "state": "HELD",
+        "refunded": 0
+      },
+      {
+        "id": 1,
+        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "listing_id": 1,
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "amount": 1000000000000000000,
+        "units": 0,
+        "used": 0,
+        "at": 1796003410,
+        "state": "RELEASED",
+        "refunded": 0,
+        "released_at": 1796004777
+      }
+    ],
+    "tickets": [
+      {
+        "id": 6,
+        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "listing_id": 4,
+        "commit": "90e47b0622ae0083fd688301138015d62693e647bdbb59f9ecbe32a752d600e7",
+        "state": "OPEN",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796003766,
+        "usable": false
+      },
+      {
+        "id": 5,
+        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "listing_id": 4,
+        "commit": "43d3935b235f86e0086159cf3eb1799587db6c6c3dba1a0ef998326427f01dfe",
+        "state": "OPEN",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796003766,
+        "usable": false
+      },
+      {
+        "id": 4,
+        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "listing_id": 4,
+        "commit": "461f3477a196ad571d1d1fe8685aafb87342e2d48695b0bdedd3c32966152cb0",
+        "state": "CONSUMED",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796003766,
+        "consumed_at": 1796004286,
+        "usable": false
+      },
+      {
+        "id": 3,
+        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "listing_id": 1,
+        "commit": "02b9c1ee2761f1c9e9938911bac4e7f35054efddf3dd0fc451c6f23f471ac88d",
+        "state": "CONSUMED",
+        "metered": false,
+        "epoch": 0,
+        "at": 1796003708,
+        "consumed_at": 1796004225,
+        "usable": false
+      },
+      {
+        "id": 2,
+        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "listing_id": 2,
+        "commit": "31d68bafffd956dc921bf6e336ca9f3881dc36ff9413b83a7a1406db7aa71af7",
+        "state": "CONSUMED",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796003648,
+        "consumed_at": 1796004158,
+        "usable": false
+      },
+      {
+        "id": 1,
+        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "listing_id": 2,
+        "commit": "9dc07cd1579aab6058d828107062755ef51418c6e751cb1477780d28c157742b",
+        "state": "CONSUMED",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796003648,
+        "consumed_at": 1796004012,
+        "usable": false
+      }
+    ]
+  }
 }

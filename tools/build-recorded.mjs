@@ -1,6 +1,8 @@
 // Builds docs/recorded.json from deployment.json and live-check-results.json.
 // The page uses it for the "On-chain activity" timeline, the recorded checks
-// and as the fallback listing data when the live read fails. It contains only
+// and as the fallback listing data when the live read fails. The fuller state
+// snapshot (purchases, tickets, escrow, verdicts) comes from tools/snapshot.mjs
+// and is carried over unchanged. It contains only
 // what those two files record: no key, no secret, nothing invented.
 //   node tools/build-recorded.mjs
 import { readFile, writeFile } from "node:fs/promises";
@@ -44,6 +46,13 @@ if (live && live.contract === deployment.contractAddress) {
 const seen = new Set();
 const unique = activity.filter((e) => (e.tx ? (seen.has(e.tx) ? false : (seen.add(e.tx), true)) : true));
 
+// Keep the state snapshot written by tools/snapshot.mjs (same contract only).
+let snapshot = null;
+try {
+  const previous = await readJson(path.join("docs", "recorded.json"));
+  if (previous.contract === deployment.contractAddress && previous.snapshot) snapshot = previous.snapshot;
+} catch { /* first build */ }
+
 const recorded = {
   note: "Recorded from deployment.json and live-check-results.json by tools/build-recorded.mjs.",
   network: deployment.network,
@@ -56,6 +65,7 @@ const recorded = {
   liveCheckStartedAt: live && live.contract === deployment.contractAddress ? live.startedAt : null,
   checks,
   activity: unique,
+  ...(snapshot ? { snapshot } : {}),
 };
 await writeFile(path.join(ROOT, "docs", "recorded.json"), JSON.stringify(recorded, null, 2) + "\n");
 console.log(`docs/recorded.json: ${recorded.listings.length} listings, ${unique.length} transactions, ${checks.length} checks (${checks.filter((c) => c.pass).length} pass)`);

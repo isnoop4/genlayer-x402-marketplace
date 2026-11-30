@@ -55,6 +55,30 @@ const results = {
 };
 const save = () => writeFile(OUT_FILE, JSON.stringify(results, null, 2) + "\n");
 
+// Balances straight from the chain. A payout counts only if the GEN arrived:
+// the contract's balance must fall by exactly the amount and the payee's
+// must rise by it (less the fee of the transaction the payee sent itself).
+async function balanceOf(address) {
+  const r = await fetch(RPC_URL, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getBalance", params: [address, "latest"] }) });
+  const j = await r.json();
+  if (j.error) throw new Error("eth_getBalance failed: " + j.error.message);
+  return BigInt(j.result);
+}
+async function paidWrite(client, payee, amount, fn, args = []) {
+  const before = { payee: await balanceOf(payee), contract: await balanceOf(CONTRACT) };
+  const info = await write(client, CONTRACT, fn, args);
+  const after = { payee: await balanceOf(payee), contract: await balanceOf(CONTRACT) };
+  const payeeChange = after.payee - before.payee, contractChange = after.contract - before.contract;
+  const slack = 2000000000000000n; // 0.002 GEN
+  const arrived = contractChange === -amount && payeeChange >= amount - slack && payeeChange <= amount + slack;
+  const str = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.toString()]));
+  const payout = { payee, amount: amount.toString(), payeeIsSender: true, before: str(before), after: str(after),
+    payeeChange: payeeChange.toString(), contractChange: contractChange.toString(), arrived };
+  console.log(`     balance: payee ${payeeChange} wei, contract ${contractChange} wei, arrived ${arrived}`);
+  return { info, payout };
+}
+
 async function tx(label, client, fn, args = [], value = 0n) {
   console.log(`  -> ${label}`);
   try {
@@ -266,14 +290,14 @@ try {
   });
   await check("partial refund: 4 credits bought, 1 consumed -> refund of the 3 unused (2 open tickets + 1 credit)", "refund 0.3 GEN; seller keeps 0.1 GEN; open tickets voided", async () => {
     const quoted = String(await read(reader, CONTRACT, "refundable", [addr(A.buyer), BAD]));
-    const info = await write(C.buyer, CONTRACT, "request_refund", [BAD]);
+    const { info, payout } = await paidWrite(C.buyer, A.buyer, 3n * TENTH, "request_refund", [BAD]);
     results.transactions[`request_refund(${BAD}) (buyer)`] = info;
     const rec = await access(A.buyer, BAD);
     const sellerSide = await escrow(A.seller);
     const t = await ticket(T.b2);
-    return { refundableBefore: quoted, refundTx: info, accessAfter: { calls_left: rec.calls_left, open_tickets: rec.open_tickets, refunded: String(rec.refunded), consumed: rec.consumed },
+    return { refundableBefore: quoted, refundTx: info, payout, accessAfter: { calls_left: rec.calls_left, open_tickets: rec.open_tickets, refunded: String(rec.refunded), consumed: rec.consumed },
       sellerEscrowAfter: sellerSide, openTicketAfter: { id: T.b2, state: t.state, usable: t.usable },
-      pass: BigInt(quoted) === 3n * TENTH && BigInt(rec.refunded) === 3n * TENTH && rec.calls_left === 0 && rec.open_tickets === 0
+      pass: payout.arrived && BigInt(quoted) === 3n * TENTH && BigInt(rec.refunded) === 3n * TENTH && rec.calls_left === 0 && rec.open_tickets === 0
         && BigInt(sellerSide.available) === TENTH && BigInt(sellerSide.held) === 0n && t.usable === false };
   });
   await check("a ticket voided by the refund", "402, no data", async () => {
@@ -286,10 +310,10 @@ try {
     return { refusal: r, pass: r.refused && r.simulationRefused };
   });
   await check("the bad listing's seller withdraws the price of the one delivered call", "0.1 GEN paid out, nothing left", async () => {
-    const info = await write(C.seller, CONTRACT, "withdraw", []);
+    const { info, payout } = await paidWrite(C.seller, A.seller, TENTH, "withdraw", []);
     results.transactions["withdraw 0.1 GEN (bad listing's seller)"] = info;
     const after = await escrow(A.seller);
-    return { withdrawTx: info, escrowAfter: after, pass: BigInt(after.available) === 0n && BigInt(after.held) === 0n };
+    return { withdrawTx: info, payout, escrowAfter: after, pass: payout.arrived && BigInt(after.available) === 0n && BigInt(after.held) === 0n };
   });
 
   // -------------------------------- 4. MATCH verdict releases escrow early
@@ -297,11 +321,11 @@ try {
   const goodVerdict = JSON.parse(await read(reader, CONTRACT, "get_verdict", [PAYWALL]));
   await check("escrow: MATCH verdict on listing #1 releases that purchase before the window ends", "seller withdraws exactly 1 GEN; listing #2's 0.3 GEN stays held", async () => {
     const before = await escrow(A.owner);
-    const info = await write(C.owner, CONTRACT, "withdraw", []);
+    const { info, payout } = await paidWrite(C.owner, A.owner, 10n * TENTH, "withdraw", []);
     results.transactions["withdraw after MATCH on listing #1 (owner/seller)"] = info;
     const after = await escrow(A.owner);
-    return { verdict: goodVerdict.verdict, confidence: goodVerdict.confidence, escrowBefore: before, withdrawTx: info, escrowAfter: after,
-      pass: goodVerdict.verdict === "MATCH" && BigInt(before.withdrawable_now) === 10n * TENTH && BigInt(before.held) - BigInt(after.held) === 10n * TENTH && BigInt(after.inside_window) >= 3n * TENTH };
+    return { verdict: goodVerdict.verdict, confidence: goodVerdict.confidence, escrowBefore: before, withdrawTx: info, payout, escrowAfter: after,
+      pass: payout.arrived && goodVerdict.verdict === "MATCH" && BigInt(before.withdrawable_now) === 10n * TENTH && BigInt(before.held) - BigInt(after.held) === 10n * TENTH && BigInt(after.inside_window) >= 3n * TENTH };
   });
 } catch (e) {
   results.fatal = String(e && e.message ? e.message : e).replace(/\s+/g, " ").slice(0, 400);

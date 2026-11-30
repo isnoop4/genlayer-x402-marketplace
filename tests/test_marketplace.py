@@ -53,6 +53,18 @@ def hex_of(addr):
 @pytest.fixture()
 def env():
     vm = VMContext()
+    # Buyers and sellers are accounts: every payout must be an external
+    # message (EthSend), never an internal one (PostMessage), which an
+    # account cannot receive.
+    vm.external_sends = []
+
+    def _hook(_vm, request):
+        assert "PostMessage" not in request, "an account cannot receive an internal message"
+        if "EthSend" in request:
+            vm.external_sends.append(int(request["EthSend"]["value"]))
+        return None
+
+    vm._gl_call_hook = _hook
     seller, buyer, other, gateway = create_test_addresses(4)
     return vm, seller, buyer, other, gateway
 
@@ -186,6 +198,7 @@ def test_withdraw_after_the_window(env):
         assert json.loads(contract.seller_escrow(seller))["withdrawable_now"] == ONE_GEN
         vm.sender = seller
         assert contract.withdraw() == ONE_GEN
+        assert vm.external_sends[-1] == ONE_GEN, "the withdrawal left as an external message"
         assert contract.seller_balance(seller) == 0
         assert json.loads(contract.get_purchase(1))["state"] == "RELEASED"
         with pytest.raises(Exception, match="Nothing to withdraw"):
@@ -202,6 +215,7 @@ def test_match_verdict_releases_escrow_early(env):
         assert _verify(contract, vm, other, 1, "MATCH") == "MATCH"
         vm.sender = seller
         assert contract.withdraw() == ONE_GEN
+        assert vm.external_sends[-1] == ONE_GEN, "the withdrawal left as an external message"
         # A purchase made AFTER that verdict is not covered by it.
         warp(vm, "2026-12-01T02:00:00Z")
         _buy_access(contract, vm, other, 1, ONE_GEN)

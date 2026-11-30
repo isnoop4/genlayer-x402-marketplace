@@ -2,9 +2,9 @@
   "note": "Recorded from deployment.json and live-check-results.json by tools/build-recorded.mjs.",
   "network": "studionet",
   "chainId": 61999,
-  "contract": "0x08D144F944fB505830BB68eE408d168e92579A3F",
+  "contract": "0x12FEc02F3720EeFCE12430b329a27572dbDebd96",
   "deployer": "0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399",
-  "deployedAt": "2026-11-30T01:47:47.446Z",
+  "deployedAt": "2026-11-30T17:19:16.142Z",
   "disputeWindowSeconds": 86400,
   "listings": [
     {
@@ -35,7 +35,7 @@
       "price_wei": "2000000000000000000"
     }
   ],
-  "liveCheckStartedAt": "2026-11-30T01:47:54.955Z",
+  "liveCheckStartedAt": "2026-11-30T17:19:39.895Z",
   "checks": [
     {
       "name": "escrow: seller withdraw inside the dispute window",
@@ -161,202 +161,202 @@
   "activity": [
     {
       "label": "Deploy the milestone-1 contract",
-      "tx": "0x8d5efa3c67c754fd5598b3801e32b08e12e505084eb13821b035dc67cb1452d3",
+      "tx": "0x3a3e48574a47aee818fa2e2ecb8787b022e8788c6ebb3ffd73a586656ae11043",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "create_listing #1 — BTC Price Snapshot",
-      "tx": "0x35c370ad75ca562ccb34065a84d8a5029ef6229253d70a1f675040f99470832c",
+      "tx": "0x1c3ed26d01f8b27627e0a1dc7d09ad2ec049c5918ea2151c1a2be7c5100044e9",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "create_listing #2 — Jakarta Weather Now",
-      "tx": "0xac179f3c9c7aa7e4afdbca0823ea3cc26d7e163a1a674e6ecf35921bb7f77022",
+      "tx": "0xe671ebcc06ecb87ae529fd25199118540648398d6d9d096350b2e681bd45197b",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "create_listing #3 — Top Crypto Market Brief",
-      "tx": "0x9fb4212c19ac1aad514ed58a01348d9126cf07bfd16bcd21b1b689f3b24190b6",
+      "tx": "0x3af2e5bf625916375e537ccf7f3ce467e226f75f9e017cf14c744ee180c617b8",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "set_gateway (owner)",
-      "tx": "0x04dd67965630836175adb96db1e931bff8dfc56ebbba1776bdfec766171de08a",
+      "tx": "0x02bf6bc4dece678834313a297d6b0902bb254137b81b8879b0e7fe3638f6f3a5",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "create_listing #4 (second seller, wrong source on purpose)",
-      "tx": "0xdd80e21d5457a51bf4197e2c084538d3fbf940caca55e39eca150a7c025230e2",
+      "tx": "0xa3540a4804f85c7defff7b4a6cf63bf32f89bf9e2227648a9c2ac0f56df35949",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "buy_access(1) 1 GEN (buyer)",
-      "tx": "0x4967039effa90deaedcc6e63c2fc464b23f3aee8556d7fc997c26a961bcf7751",
+      "tx": "0xc0c5f58a48422620d417a7a638c350dcf64ef432b7abea9021c3136b92b24d52",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "buy_credits(2, 3) 0.3 GEN (buyer)",
-      "tx": "0x5db1f72867cfd77db1f2d27c5d19370538985ee29a748567d9647236879bddab",
+      "tx": "0x55738dc2377f260fee16ae55bfe9524d39df60368fc7a9f5ad71f672b0f3db11",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "buy_credits(4, 4) 0.4 GEN (buyer)",
-      "tx": "0xd86ced5cb1efd3db574ad6b3c2da05e9ec7a3a5beeb27c0833bee8b37e9fd354",
+      "tx": "0xf1cd8a77da898ebb5dfa622a0b24ddb53f4de479e0a6f30d6e5ffaa92a75a8b8",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "withdraw inside the window (owner/seller) — must be refused",
-      "tx": "0xa64fa0d4c793be4adda20ede56cc8d97f7ebedb22b74ccdbce626e7e102a6705",
+      "tx": "0x946752a1d155bcb20e5001faea0b1f12ccc33f4c8acb650f6f8c0e51bcbfaa1d",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_ERROR",
       "refused": true
     },
     {
       "label": "reserve_calls(2, 2 commitments) (buyer)",
-      "tx": "0x8ebc29d7092eb064b0186262450c0cb486f40eae4a1f4b4d84cceee2d465552c",
+      "tx": "0x75589f8f359de48be97abf1f07aefa2b77d58c21d15b19680a10dcebbb58afd0",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "reserve_calls(1, 1 commitment) (buyer, paywall)",
-      "tx": "0xaed4f873ada8a479e5363d70b4b7ecbd9dadd77206cdd0254184159aee8fc551",
+      "tx": "0xe7ba98633c79ce8b8052e6806a0b523f69578522bcaa9ae5eca71971857435b9",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "reserve_calls(4, 3 commitments) (buyer)",
-      "tx": "0x43ef2ae8b4294efca5f2d9154f4f60384aba24d1d81b86cd454836516e634636",
+      "tx": "0x15106fcc61e492d8929f2ec41fc93011b797e7b69ea156cb3b52f8944207d2cc",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "reserve_calls(2) by the attacker — must be refused",
-      "tx": "0xf0a5f818e68e792f675d8e8ce2e36a6b4aef2558f58382cc6718997429ade03a",
+      "tx": "0x4f4c1396a80d9b544c9080350fe6bc25c4977254e9a0ceca3ad204438ba60344",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_ERROR",
       "refused": true
     },
     {
       "label": "consume_ticket replay (gateway account) — must be refused",
-      "tx": "0x27a71bb7f378cba1d6eb05d39a505b085e9fb9c272a82b3a0e0dfa46bb7fa82c",
+      "tx": "0x2ec6f470ff7333afc4fa8b8154d1bb742f0b0c37e49d423fd8b0e406a854b7c8",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_ERROR",
       "refused": true
     },
     {
       "label": "verify_delivery(4) (buyer pays the fee)",
-      "tx": "0x53014da65cab23524ffff6028f5e34e8f02d91f5463198c14085685c7ecdb296",
+      "tx": "0xa9763ecb07ef7d7b943a0e9055d394db89389a4221294b0f7394728449952270",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "withdraw by the bad listing's seller — must be refused",
-      "tx": "0x1bd92889cf3dd742838df6d0d486ad9bce80b1095355aae99aaec094873266d2",
+      "tx": "0x2e20698fdcaf3426cc9d06c92c6469df5fccab6b423945e31307974e4c32f6c8",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_ERROR",
       "refused": true
     },
     {
       "label": "request_refund(4) (buyer)",
-      "tx": "0x28c7031fb3fadcb8355b1bcac789e50999a6570fa4cdee42631a5c6cd3d94ca8",
+      "tx": "0x6a18a3f96259ee1506a4ed3fb83da166cb8bfeb69ba367ec7b60f94d5b8851e6",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "request_refund again — must be refused",
-      "tx": "0xbc52da5c5e2a76147ad47becd8e875d707d039e3b5b84fb02dcf0f7bdce57ef2",
+      "tx": "0xead7f892b7700615c10cb6a0e49dc8af8ef228eac87de227c0645e2415590dd0",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_ERROR",
       "refused": true
     },
     {
       "label": "withdraw 0.1 GEN (bad listing's seller)",
-      "tx": "0xba8f0567c4fab40d7fa416bbf53163afd153158a6f78e99a557959dd0a98f13b",
+      "tx": "0x2da74f1103f3da27df6121e1991fa4e59f860a75b7c6d2dbb3c0a585aa8695ef",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "verify_delivery(1) (buyer pays the fee)",
-      "tx": "0xda872557a73d9c25d14ec00f2a236a01f6b13ee0bb3f4b6e0e50bd9b6626f407",
+      "tx": "0x4e610e10fb3e99bf93ad24c75e1440377c35a3e0aa0a5842c60f4a7d9d624536",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "withdraw after MATCH on listing #1 (owner/seller)",
-      "tx": "0x5ca47dc76709010c08cd44dc1edf6d2d8856ba3345fd2c39d13b90acde3e7183",
+      "tx": "0xe7ded94e1ecee874c7e50957e9f07b3e0b4c82657be30d1fa47af1745d1589a1",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "consume_ticket — ticket request #1 (metered)",
-      "tx": "0xb678672adc7bc5aa2c240b7031dbb57806f2b19690fdce67f1ea11636307662f",
+      "tx": "0xe4c572d8efe5c5dab6efd9a3bbca943e8f52e38bbcc95bcdd02bbc30e93b7bb3",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "consume_ticket — concurrent: 3 simultaneous requests with ONE reserved ticket",
-      "tx": "0xa739c783133718fe40a96945f1eef40c49760a37458bdf01f350c0536037052c",
+      "tx": "0x60ee72939ad3eaab6c99fe0b677639b832c92528771cd5676135302936588499",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "consume_ticket — paywall-once: free ticket on listing #1",
-      "tx": "0xc993b5e133af3d6c221aac8a8eeda3bb6024df6045ec0d61ae8780b8dbe8b1c3",
+      "tx": "0xa8da86eedf03a23b1a844011774b1bd548b4819a6ff636052e59250b93aa0005",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     },
     {
       "label": "consume_ticket — bad listing #4: one of the 3 reserved calls is consumed",
-      "tx": "0x6bcdd48456a55a728fdb17d7bd0be38c1de9fcb1ca3e3923c63a7862e0019e10",
+      "tx": "0x20af6b96b2af1ddc3b9cc104f337905a59240f9dbbd83790ad6468dda236d8ee",
       "status": "FINALIZED",
       "execution": "FINISHED_WITH_RETURN",
       "refused": false
     }
   ],
   "snapshot": {
-    "readAt": "2026-11-30T02:53:42.603Z",
+    "readAt": "2026-11-30T17:48:48.985Z",
     "config": {
       "version": "milestone-1",
       "owner": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
-      "gateway": "2b305bd6ca3ad70343d56721682a974f1c4ceaa4",
+      "gateway": "88321adb863bd4a07a39e04305bb9ffb00e3c3ac",
       "dispute_window_seconds": 86400,
       "subscription_calls": 30,
       "max_tickets_per_reserve": 20,
       "listings": 4,
       "purchases": 3,
       "tickets": 6,
-      "now": 1796007223
+      "now": 1796060929
     },
-    "contract_balance": "1700000000000000000",
+    "contract_balance": "300000000000000000",
     "listings": [
       {
         "id": 1,
@@ -387,7 +387,7 @@
       },
       {
         "id": 4,
-        "seller": "ed5ca52f01fdd43b1eef5fe0a082f18a1c1a75b5",
+        "seller": "d441d9a40741594c643fc0ec34a4924093e480af",
         "title": "Gold Spot Price in IDR",
         "description": "Daily gold spot price per gram in Indonesian rupiah (IDR) with the 24h change, as JSON.",
         "data_url": "https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.8&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
@@ -398,19 +398,19 @@
     "verdicts": {
       "1": {
         "verdict": "MATCH",
-        "confidence": 92,
-        "reason": "The fetched source is valid JSON containing a bitcoin.usd value of 59818, exactly the BTC/USD price field the listing promises.",
-        "checked_by": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
-        "at": 1796004710
+        "confidence": 95,
+        "reason": "The source is a valid JSON response in the CoinGecko simple price format, containing {\"bitcoin\":{\"usd\":58986}}, which is the current BTC/USD price the listing promises.",
+        "checked_by": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "at": 1796060644
       },
       "2": null,
       "3": null,
       "4": {
         "verdict": "MISMATCH",
-        "confidence": 96,
-        "reason": "The source is a live Open-Meteo weather response for Jakarta (temperature, humidity, weather code, wind speed) and contains no gold spot price, IDR values, or 24h change data.",
-        "checked_by": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
-        "at": 1796004349
+        "confidence": 99,
+        "reason": "The source contains live weather data for Jakarta, not gold prices in IDR or a 24-hour price change.",
+        "checked_by": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "at": 1796060275
       }
     },
     "escrow": [
@@ -423,12 +423,12 @@
           "inside_window": 300000000000000000,
           "frozen_by_verdict": 0,
           "open_purchases": 1,
-          "next_release_at": 1796089869,
-          "now": 1796007240
+          "next_release_at": 1796145775,
+          "now": 1796060947
         }
       },
       {
-        "seller": "ed5ca52f01fdd43b1eef5fe0a082f18a1c1a75b5",
+        "seller": "d441d9a40741594c643fc0ec34a4924093e480af",
         "escrow": {
           "held": 0,
           "available": 0,
@@ -437,118 +437,118 @@
           "frozen_by_verdict": 0,
           "open_purchases": 0,
           "next_release_at": 0,
-          "now": 1796007243
+          "now": 1796060950
         }
       }
     ],
     "purchases": [
       {
         "id": 3,
-        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
         "listing_id": 4,
-        "seller": "ed5ca52f01fdd43b1eef5fe0a082f18a1c1a75b5",
+        "seller": "d441d9a40741594c643fc0ec34a4924093e480af",
         "amount": 400000000000000000,
         "units": 1,
         "used": 1,
-        "at": 1796003528,
+        "at": 1796059437,
         "state": "REFUNDED",
         "refunded": 300000000000000000
       },
       {
         "id": 2,
-        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
         "listing_id": 2,
         "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
         "amount": 300000000000000000,
         "units": 3,
         "used": 2,
-        "at": 1796003469,
+        "at": 1796059375,
         "state": "HELD",
         "refunded": 0
       },
       {
         "id": 1,
-        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
         "listing_id": 1,
         "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
         "amount": 1000000000000000000,
         "units": 0,
         "used": 0,
-        "at": 1796003410,
+        "at": 1796059317,
         "state": "RELEASED",
         "refunded": 0,
-        "released_at": 1796004777
+        "released_at": 1796060714
       }
     ],
     "tickets": [
       {
         "id": 6,
-        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
         "listing_id": 4,
-        "commit": "90e47b0622ae0083fd688301138015d62693e647bdbb59f9ecbe32a752d600e7",
+        "commit": "d9a131890d8407e3e9d2552b4563744f30e3bb320b62bc9f2452519bf13b7703",
         "state": "OPEN",
         "metered": true,
         "epoch": 0,
-        "at": 1796003766,
+        "at": 1796059679,
         "usable": false
       },
       {
         "id": 5,
-        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
         "listing_id": 4,
-        "commit": "43d3935b235f86e0086159cf3eb1799587db6c6c3dba1a0ef998326427f01dfe",
+        "commit": "244452d3a6bbecd1167be8c96eb2a1340698e64576cf140d19dbbad1b14c52ce",
         "state": "OPEN",
         "metered": true,
         "epoch": 0,
-        "at": 1796003766,
+        "at": 1796059679,
         "usable": false
       },
       {
         "id": 4,
-        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
         "listing_id": 4,
-        "commit": "461f3477a196ad571d1d1fe8685aafb87342e2d48695b0bdedd3c32966152cb0",
+        "commit": "862b99a010d24e07dd7a94fd5c179f440b4468a00e66b33c35b0519fb842a7b8",
         "state": "CONSUMED",
         "metered": true,
         "epoch": 0,
-        "at": 1796003766,
-        "consumed_at": 1796004286,
+        "at": 1796059679,
+        "consumed_at": 1796060207,
         "usable": false
       },
       {
         "id": 3,
-        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
         "listing_id": 1,
-        "commit": "02b9c1ee2761f1c9e9938911bac4e7f35054efddf3dd0fc451c6f23f471ac88d",
+        "commit": "8db99ae1497b65df22f04567ec7ce08b92c914b8808bf47aca3fe566c7ed0950",
         "state": "CONSUMED",
         "metered": false,
         "epoch": 0,
-        "at": 1796003708,
-        "consumed_at": 1796004225,
+        "at": 1796059619,
+        "consumed_at": 1796060146,
         "usable": false
       },
       {
         "id": 2,
-        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
         "listing_id": 2,
-        "commit": "31d68bafffd956dc921bf6e336ca9f3881dc36ff9413b83a7a1406db7aa71af7",
+        "commit": "06f4f906460f493f05b950921a4673e925333a109c51916356e5d107d49293c2",
         "state": "CONSUMED",
         "metered": true,
         "epoch": 0,
-        "at": 1796003648,
-        "consumed_at": 1796004158,
+        "at": 1796059560,
+        "consumed_at": 1796060084,
         "usable": false
       },
       {
         "id": 1,
-        "buyer": "7a425fe5ecf4121fcf0dc21d2ed5ef21c57c0dcc",
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
         "listing_id": 2,
-        "commit": "9dc07cd1579aab6058d828107062755ef51418c6e751cb1477780d28c157742b",
+        "commit": "4d8d619c57922d4b141cc5e54f72a7fcecea22fa9d8e8ea64676b69af4f40240",
         "state": "CONSUMED",
         "metered": true,
         "epoch": 0,
-        "at": 1796003648,
-        "consumed_at": 1796004012,
+        "at": 1796059560,
+        "consumed_at": 1796059926,
         "usable": false
       }
     ]

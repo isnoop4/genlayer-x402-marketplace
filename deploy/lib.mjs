@@ -57,9 +57,22 @@ function pickFees(est) {
   return fees;
 }
 
+// Waiting only reads. If the RPC answers a read with a broken page (not a
+// rate limit), the transaction is read again directly; nothing is re-sent.
 export async function waitFinalized(client, hash) {
-  await client.waitForTransactionReceipt({ hash, status: TransactionStatus.FINALIZED, retries: 150, interval: 6000 });
-  return txInfo(client, hash);
+  try {
+    await client.waitForTransactionReceipt({ hash, status: TransactionStatus.FINALIZED, retries: 150, interval: 6000 });
+    return await txInfo(client, hash);
+  } catch (e) {
+    if (/rate limit/i.test(String(e && e.message))) throw e;
+    for (let i = 0; i < 40; i++) {
+      await sleep(8000);
+      let info = null;
+      try { info = await txInfo(client, hash); } catch (e2) { if (/rate limit/i.test(String(e2 && e2.message))) throw e2; }
+      if (info && info.status === "FINALIZED") return info;
+    }
+    throw e;
+  }
 }
 
 // One fee-aware write, sent once, waited to FINALIZED. Throws if the

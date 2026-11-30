@@ -52,20 +52,32 @@ facilitator holding funds.
 
 | | |
 |---|---|
-| Contract (Milestone 1) | [`0x08D144F944fB505830BB68eE408d168e92579A3F`](https://explorer-studio.genlayer.com/address/0x08D144F944fB505830BB68eE408d168e92579A3F) |
+| Contract (Milestone 1) | [`0x12FEc02F3720EeFCE12430b329a27572dbDebd96`](https://explorer-studio.genlayer.com/address/0x12FEc02F3720EeFCE12430b329a27572dbDebd96) |
 | Deployer / owner / seller of listings 1–3 | `0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399` |
-| Deploy tx | `0x8d5efa3c67c754fd5598b3801e32b08e12e505084eb13821b035dc67cb1452d3` — FINALIZED / MAJORITY_AGREE |
+| Deploy tx | `0x3a3e48574a47aee818fa2e2ecb8787b022e8788c6ebb3ffd73a586656ae11043` — FINALIZED / MAJORITY_AGREE |
 | Dispute window | 86400 s (24 h) |
-| `create_listing` #1 | `0x35c370ad75ca562ccb34065a84d8a5029ef6229253d70a1f675040f99470832c` — FINALIZED |
-| `create_listing` #2 | `0xac179f3c9c7aa7e4afdbca0823ea3cc26d7e163a1a674e6ecf35921bb7f77022` — FINALIZED |
-| `create_listing` #3 | `0x9fb4212c19ac1aad514ed58a01348d9126cf07bfd16bcd21b1b689f3b24190b6` — FINALIZED |
+| `create_listing` #1 | `0x1c3ed26d01f8b27627e0a1dc7d09ad2ec049c5918ea2151c1a2be7c5100044e9` — FINALIZED |
+| `create_listing` #2 | `0xe671ebcc06ecb87ae529fd25199118540648398d6d9d096350b2e681bd45197b` — FINALIZED |
+| `create_listing` #3 | `0x3af2e5bf625916375e537ccf7f3ce467e226f75f9e017cf14c744ee180c617b8` — FINALIZED |
 | Deployed | 2026-11-30 |
 
 Full record: [`deployment.json`](deployment.json).
 
+**Superseded (payouts never arrived):** the earlier Milestone 1 contract
+`0x08D144F944fB505830BB68eE408d168e92579A3F` paid buyers and sellers with
+`gl.get_contract_at(addr).emit_transfer(...)`, an internal contract-to-contract
+message that an ordinary account cannot receive. Its transactions finalized and
+its books recorded a 0.3 GEN refund and seller withdrawals of 0.1 GEN and 1 GEN,
+but the GEN never left: that contract still holds 1.7 GEN, everything ever paid
+into it. This was found by reading balances. The contract above pays through an
+external message (`@gl.evm.contract_interface`), the contract tests fail on any
+internal payout message, and the live check now reads the payee's and the
+contract's balance around every payout. The old records are kept in
+`previous/`.
+
 **Superseded:** the first contract `0x3B0850628992B0F322D1Af7196a9337AdF7655B4` (gateway v2, instant seller
-withdraw, gateway-side proof and replay state) is superseded by the
-contract above. It is left untouched on studionet; its live-run records
+withdraw, gateway-side proof and replay state) is older still.
+It is left untouched on studionet; its live-run records
 are kept in `live-check-partial.json`, `live-check-2026-11-28.json` and
 `live-check-2026-11-28-complete.json`.
 
@@ -113,7 +125,7 @@ serialised by the gateway and, independently of the gateway, only one
 |---|---|---|
 | Contract lint | `npm run lint` | pass, 24 methods (14 view, 10 write) |
 | Contract (gltest direct mode) | `npm run test:contract` | 21 passed |
-| Gateway, server, rendering | `npm test` | 42 passed, 0 failed |
+| Gateway, server, rendering | `npm test` | 49 passed, 0 failed |
 
 Focused contract tests: withdraw blocked inside the window; refund
 succeeds after the seller tries to withdraw; ticket replay rejected;
@@ -125,46 +137,59 @@ finalized; injected markup in listing text is rendered as text.
 ### Live run on studionet (2026-11-30): 20 of 20 checks pass
 
 `deploy/live-check.mjs` ran once against the contract above with a real
-gateway process and four throwaway accounts (gateway `0x2b305BD6Ca3AD70343d56721682A974F1c4ceaA4`,
-buyer `0x7a425fe5eCF4121FcF0Dc21d2ED5Ef21c57C0dCC`, attacker `0x64420DB8e225ca286a8663EE0C25488b0A35D481`,
-second seller `0xeD5ca52f01fdD43B1EEf5Fe0A082f18a1C1a75b5`). Every transaction below is FINALIZED /
+gateway process and four throwaway accounts (gateway `0x88321aDB863Bd4A07a39E04305bb9FFb00e3c3ac`,
+buyer `0xB67794f9CB939B09E897B5dddf4Ea9481c7E55Ab`, attacker `0xE24182D2b4Fe87F2FCf5f39eCf69a083F2afCcaB`,
+second seller `0xd441D9A40741594c643fc0Ec34a4924093E480af`). Every transaction below is FINALIZED /
 MAJORITY_AGREE. Full record: [`live-check-results.json`](live-check-results.json)
 (public data only).
+
+**Payouts checked by balance.** A payout passes only if the contract fell by
+exactly the amount and the payee rose by it, less the fee of the transaction
+the payee sent itself (each payee here sends its own refund or withdrawal):
+
+| Payout | Amount | Payee | Payee before → after (GEN) | Contract before → after (GEN) | Tx |
+|---|---|---|---|---|---|
+| Partial refund to the buyer | 0.3 GEN | `0xB67794f9CB939B09E897B5dddf4Ea9481c7E55Ab` | 8.299449 → 8.599323 | 1.7 → 1.4 | `0x6a18a3f96259ee1506a4ed3fb83da166cb8bfeb69ba367ec7b60f94d5b8851e6` |
+| Withdraw by the bad listing's seller | 0.1 GEN | `0xd441D9A40741594c643fc0Ec34a4924093E480af` | 9.999843 → 10.099716 | 1.4 → 1.3 | `0x2da74f1103f3da27df6121e1991fa4e59f860a75b7c6d2dbb3c0a585aa8695ef` |
+| Withdraw by the owner/seller after MATCH | 1 GEN | `0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399` | 1754.730554 → 1755.730427 | 1.3 → 0.3 | `0xe7ded94e1ecee874c7e50957e9f07b3e0b4c82657be30d1fa47af1745d1589a1` |
 
 Setup transactions:
 
 | Step | Tx |
 |---|---|
-| set_gateway (owner) | `0x04dd67965630836175adb96db1e931bff8dfc56ebbba1776bdfec766171de08a` |
-| create_listing #4 (second seller, wrong source on purpose) | `0xdd80e21d5457a51bf4197e2c084538d3fbf940caca55e39eca150a7c025230e2` |
-| buy_access(1) 1 GEN (buyer) | `0x4967039effa90deaedcc6e63c2fc464b23f3aee8556d7fc997c26a961bcf7751` |
-| buy_credits(2, 3) 0.3 GEN (buyer) | `0x5db1f72867cfd77db1f2d27c5d19370538985ee29a748567d9647236879bddab` |
-| buy_credits(4, 4) 0.4 GEN (buyer) | `0xd86ced5cb1efd3db574ad6b3c2da05e9ec7a3a5beeb27c0833bee8b37e9fd354` |
-| reserve_calls(1, 1 commitment) (buyer, paywall) | `0xaed4f873ada8a479e5363d70b4b7ecbd9dadd77206cdd0254184159aee8fc551` |
-| reserve_calls(4, 3 commitments) (buyer) | `0x43ef2ae8b4294efca5f2d9154f4f60384aba24d1d81b86cd454836516e634636` |
+| set_gateway (owner) | `0x02bf6bc4dece678834313a297d6b0902bb254137b81b8879b0e7fe3638f6f3a5` |
+| create_listing #4 (second seller, wrong source on purpose) | `0xa3540a4804f85c7defff7b4a6cf63bf32f89bf9e2227648a9c2ac0f56df35949` |
+| buy_access(1) 1 GEN (buyer) | `0xc0c5f58a48422620d417a7a638c350dcf64ef432b7abea9021c3136b92b24d52` |
+| buy_credits(2, 3) 0.3 GEN (buyer) | `0x55738dc2377f260fee16ae55bfe9524d39df60368fc7a9f5ad71f672b0f3db11` |
+| buy_credits(4, 4) 0.4 GEN (buyer) | `0xf1cd8a77da898ebb5dfa622a0b24ddb53f4de479e0a6f30d6e5ffaa92a75a8b8` |
+| reserve_calls(2, 2 commitments) (buyer) | `0x75589f8f359de48be97abf1f07aefa2b77d58c21d15b19680a10dcebbb58afd0` |
+| reserve_calls(1, 1 commitment) (buyer, paywall) | `0xe7ba98633c79ce8b8052e6806a0b523f69578522bcaa9ae5eca71971857435b9` |
+| reserve_calls(4, 3 commitments) (buyer) | `0x15106fcc61e492d8929f2ec41fc93011b797e7b69ea156cb3b52f8944207d2cc` |
 
-| # | Check | Result | Tx |
-|---|---|---|---|
-| 1 | Escrow: seller withdraws inside the dispute window | refused; 1.3 GEN stays held | `0xa64fa0d4c793be4adda20ede56cc8d97f7ebedb22b74ccdbce626e7e102a6705` (FINISHED_WITH_ERROR) |
-| 2 | Reservation deducts calls on-chain | listing #2: 3 credits → 1 left, 2 open tickets | `0x8ebc29d7092eb064b0186262450c0cb486f40eae4a1f4b4d84cceee2d465552c` |
-| 3 | No ticket | 402, no data | — |
-| 4 | Buyer's real purchase tx hash + address, no ticket | 402, no data | — |
-| 5 | Ticket of another buyer: attacker sends the buyer's ticket id with their own secret | 401, no data, ticket still OPEN | — |
-| 6 | Attacker with no credits tries to reserve | refused by the contract | `0xf0a5f818e68e792f675d8e8ce2e36a6b4aef2558f58382cc6718997429ade03a` (FINISHED_WITH_ERROR) |
-| 7 | Gateway without a key | 503, no data, ticket still OPEN | — |
-| 8 | Ticket request (metered) | 200 only after `consume_ticket` FINALIZED | `0xb678672adc7bc5aa2c240b7031dbb57806f2b19690fdce67f1ea11636307662f` |
-| 9 | Replay: same ticket and secret again | 401, no data | — |
-| 10 | Replay on-chain: `consume_ticket` sent directly for the consumed ticket | refused by the contract | `0x27a71bb7f378cba1d6eb05d39a505b085e9fb9c272a82b3a0e0dfa46bb7fa82c` (FINISHED_WITH_ERROR) |
-| 11 | Concurrent: 3 simultaneous requests on ONE ticket | exactly one 200, two 401; unreserved credit untouched | `0xa739c783133718fe40a96945f1eef40c49760a37458bdf01f350c0536037052c` |
-| 12 | Paywall-once: free ticket on listing #1 | 200; access stays unlimited | `0xc993b5e133af3d6c221aac8a8eeda3bb6024df6045ec0d61ae8780b8dbe8b1c3` |
-| 13 | Bad listing #4: one of 3 reserved calls consumed | 200 | `0x6bcdd48456a55a728fdb17d7bd0be38c1de9fcb1ca3e3923c63a7862e0019e10` |
-| 14 | `verify_delivery(4)` | MISMATCH, confidence 96 | `0x53014da65cab23524ffff6028f5e34e8f02d91f5463198c14085685c7ecdb296` |
-| 15 | Escrow: bad listing's seller withdraws before the refund | refused; 0.4 GEN frozen by the verdict | `0x1bd92889cf3dd742838df6d0d486ad9bce80b1095355aae99aaec094873266d2` (FINISHED_WITH_ERROR) |
-| 16 | Partial refund: 4 credits bought, 1 consumed | buyer refunded 0.3 GEN; seller keeps 0.1 GEN; 2 open tickets voided | `0x28c7031fb3fadcb8355b1bcac789e50999a6570fa4cdee42631a5c6cd3d94ca8` |
-| 17 | Ticket voided by the refund | 402, no data | — |
-| 18 | Second refund request | refused by the contract | `0xbc52da5c5e2a76147ad47becd8e875d707d039e3b5b84fb02dcf0f7bdce57ef2` (FINISHED_WITH_ERROR) |
-| 19 | Bad listing's seller withdraws the one delivered call | 0.1 GEN paid out, nothing left | `0xba8f0567c4fab40d7fa416bbf53163afd153158a6f78e99a557959dd0a98f13b` |
-| 20 | Escrow: MATCH verdict on listing #1 (confidence 92) releases that purchase early | seller withdraws exactly 1 GEN; listing #2's 0.3 GEN stays held | verify `0xda872557a73d9c25d14ec00f2a236a01f6b13ee0bb3f4b6e0e50bd9b6626f407`, withdraw `0x5ca47dc76709010c08cd44dc1edf6d2d8856ba3345fd2c39d13b90acde3e7183` |
+| # | Check | Expected | Result | Tx |
+|---|---|---|---|---|
+| 1 | escrow: seller withdraw inside the dispute window | refused; 1.3 GEN stays held, nothing withdrawable | pass | `0x946752a1d155bcb20e5001faea0b1f12ccc33f4c8acb650f6f8c0e51bcbfaa1d` (FINISHED_WITH_ERROR) |
+| 2 | tickets: reservation deducted the calls on-chain | listing #2: 3 credits -> 1 left, 2 open tickets | pass | — |
+| 3 | no ticket | 402 with the x402 price, no data | pass (HTTP 402) | — |
+| 4 | first flow: the buyer's real purchase tx hash + address, no ticket | 402, no data | pass (HTTP 402) | — |
+| 5 | ticket of another buyer: attacker presents the buyer's (public) ticket id with their own secret | 401, no data, ticket still OPEN | pass (HTTP 401) | — |
+| 6 | ticket of another buyer: attacker with no credits tries to reserve a ticket | refused by the contract | pass | `0x4f4c1396a80d9b544c9080350fe6bc25c4977254e9a0ceca3ad204438ba60344` (FINISHED_WITH_ERROR) |
+| 7 | gateway without a key | 503, no data, ticket still OPEN | pass (HTTP 503) | — |
+| 8 | ticket request #1 (metered) | 200 with data only after consume_ticket is FINALIZED; ticket CONSUMED | pass (HTTP 200) | `0xe4c572d8efe5c5dab6efd9a3bbca943e8f52e38bbcc95bcdd02bbc30e93b7bb3` |
+| 9 | replay: the same ticket and secret again | 401, no data | pass (HTTP 401) | — |
+| 10 | replay on-chain: consume_ticket for the consumed ticket sent directly by the gateway account | refused by the contract | pass | `0x2ec6f470ff7333afc4fa8b8154d1bb742f0b0c37e49d423fd8b0e406a854b7c8` (FINISHED_WITH_ERROR) |
+| 11 | concurrent: 3 simultaneous requests with ONE reserved ticket | exactly one served; 1 unreserved credit untouched | pass | `0x60ee72939ad3eaab6c99fe0b677639b832c92528771cd5676135302936588499` |
+| 12 | paywall-once: free ticket on listing #1 | 200 with data after a FINALIZED consumption; access still unlimited | pass (HTTP 200) | `0xa8da86eedf03a23b1a844011774b1bd548b4819a6ff636052e59250b93aa0005` |
+| 13 | bad listing #4: one of the 3 reserved calls is consumed | 200 (the gateway serves what the seller's URL returns) | pass (HTTP 200) | `0x20af6b96b2af1ddc3b9cc104f337905a59240f9dbbd83790ad6468dda236d8ee` |
+| 14 | verify_delivery(4) | validators agree on MISMATCH or UNREACHABLE | pass (MISMATCH, confidence 99) | — |
+| 15 | escrow: the seller of the bad listing tries to withdraw before the buyer asks for a refund | refused; 0.4 GEN frozen by the verdict | pass | `0x2e20698fdcaf3426cc9d06c92c6469df5fccab6b423945e31307974e4c32f6c8` (FINISHED_WITH_ERROR) |
+| 16 | partial refund: 4 credits bought, 1 consumed -> refund of the 3 unused (2 open tickets + 1 credit) | refund 0.3 GEN; seller keeps 0.1 GEN; open tickets voided | pass | `0x6a18a3f96259ee1506a4ed3fb83da166cb8bfeb69ba367ec7b60f94d5b8851e6` |
+| 17 | a ticket voided by the refund | 402, no data | pass (HTTP 402) | — |
+| 18 | second refund request | refused by the contract (nothing left to refund) | pass | `0xead7f892b7700615c10cb6a0e49dc8af8ef228eac87de227c0645e2415590dd0` (FINISHED_WITH_ERROR) |
+| 19 | the bad listing's seller withdraws the price of the one delivered call | 0.1 GEN paid out, nothing left | pass | `0x2da74f1103f3da27df6121e1991fa4e59f860a75b7c6d2dbb3c0a585aa8695ef` |
+| 20 | escrow: MATCH verdict on listing #1 releases that purchase before the window ends | seller withdraws exactly 1 GEN; listing #2's 0.3 GEN stays held | pass (MATCH, confidence 95) | `0xe7ded94e1ecee874c7e50957e9f07b3e0b4c82657be30d1fa47af1745d1589a1` |
+
+Verdict transactions: `verify_delivery(4)` `0xa9763ecb07ef7d7b943a0e9055d394db89389a4221294b0f7394728449952270`, `verify_delivery(1)` `0x4e610e10fb3e99bf93ad24c75e1440377c35a3e0aa0a5842c60f4a7d9d624536`.
 
 ### Known limits
 
@@ -206,7 +231,7 @@ seller ──withdraw──▶ only released purchases (window passed or MATCH; 
 buyer ──request_refund──▶ unused portion back after MISMATCH/UNREACHABLE
 ```
 
-## Contract API (`contracts/marketplace.py`, 737 lines)
+## Contract API (`contracts/marketplace.py`, 751 lines)
 
 | Method | Kind | Purpose |
 |---|---|---|
@@ -247,15 +272,15 @@ npm test
 node gateway/server.js
 
 # against the contract; the key must belong to the account registered with set_gateway
-CONTRACT_ADDRESS=0x08D144F944fB505830BB68eE408d168e92579A3F GATEWAY_PRIVATE_KEY=0x… node gateway/server.js
+CONTRACT_ADDRESS=0x12FEc02F3720EeFCE12430b329a27572dbDebd96 GATEWAY_PRIVATE_KEY=0x… node gateway/server.js
 ```
 
 Buyer side, from a terminal:
 
 ```bash
 node gateway/client.mjs new-secret          # prints a secret and its commitment
-CONTRACT=0x08D144F944fB505830BB68eE408d168e92579A3F PRIVATE_KEY=0x… node deploy/interact.mjs buy 2 3        # 3 credits on listing #2
-CONTRACT=0x08D144F944fB505830BB68eE408d168e92579A3F PRIVATE_KEY=0x… node deploy/interact.mjs reserve 2 <commitment>
+CONTRACT=0x12FEc02F3720EeFCE12430b329a27572dbDebd96 PRIVATE_KEY=0x… node deploy/interact.mjs buy 2 3        # 3 credits on listing #2
+CONTRACT=0x12FEc02F3720EeFCE12430b329a27572dbDebd96 PRIVATE_KEY=0x… node deploy/interact.mjs reserve 2 <commitment>
 TICKET_SECRET=0x… node gateway/client.mjs http://localhost:8787 2 <ticket id>
 ```
 

@@ -3,72 +3,379 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gen402 — x402 Data Marketplace on GenLayer</title>
+<meta name="description" content="Gen402 gateway console: request paid data with an on-chain call ticket.">
+<meta name="theme-color" content="#1c2b45">
+<title>Gen402 gateway — request paid data with a ticket</title>
 <style>
-  :root { --paper: #f5efdc; --card: #fffdf2; --ink: #22242a; --navy: #1c2b45; --green: #2e7d32; --line: #232323; }
+  :root {
+    --paper: #f5efdc; --paper-2: #efe7cf; --card: #fffdf5; --ink: #1f2430; --muted: #585c68;
+    --navy: #1c2b45; --navy-2: #2a3f66; --line: #d6ccab; --green: #2e7d32; --red: #b3261e;
+    --amber: #7a5f00; --gold: #c9a227;
+    --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem; --s8: 4rem;
+    --serif: Georgia, 'Times New Roman', serif;
+    --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    --radius: 10px;
+  }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, sans-serif; background: var(--paper); color: var(--ink); max-width: 880px; margin: 0 auto; padding: 2rem 1rem 3rem; line-height: 1.5; }
-  h1 { font-family: Georgia, 'Times New Roman', serif; font-size: 2rem; margin: 0 0 .3rem; }
-  h1 small { font-size: 1rem; vertical-align: super; color: #555; }
-  h2 { font-family: Georgia, 'Times New Roman', serif; font-size: 1.3rem; margin: 2rem 0 .5rem; }
-  .subtitle { margin: 0 0 1rem; color: #444; }
-  .label { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: #555; margin: 0 0 .4rem; }
-  .card { background: var(--card); border: 1.5px solid var(--line); border-radius: 6px; padding: 1rem 1.2rem; margin: 1rem 0; }
-  .card h3 { font-family: Georgia, 'Times New Roman', serif; font-size: 1.25rem; margin: 0 0 .3rem; }
-  .badge { display: inline-block; background: #eee; border: 1px solid #999; border-radius: 999px; padding: .1rem .6rem; font-size: .8rem; }
-  .stamp { display: inline-block; border: 2px solid var(--green); color: var(--green); border-radius: 4px; padding: .05rem .5rem; font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; transform: rotate(-4deg); font-weight: 700; }
-  .stamp.mismatch { border-color: #b3261e; color: #b3261e; }
-  .stamp.unreach { border-color: #8a6d00; color: #8a6d00; }
-  pre { background: #111; color: #d6ffd6; padding: .8rem; border-radius: 6px; overflow: auto; font-size: .8rem; }
-  button { background: var(--navy); color: #fff; border: 1.5px solid var(--navy); border-radius: 4px; padding: .5rem .9rem; margin: .2rem .2rem .2rem 0; cursor: pointer; font-weight: 600; }
-  button:hover { background: #2a3f66; }
-  input { padding: .45rem .7rem; margin: .2rem .2rem .2rem 0; width: 26rem; max-width: 100%; border: 1.5px solid var(--line); border-radius: 4px; background: #fff; }
-  small { color: #555; }
-  a { color: var(--navy); }
-  .events { list-style: none; padding: 0; margin: 0; }
-  .events li { padding: .45rem 0; border-bottom: 1px solid #d8d2bd; font-size: .92rem; }
-  .events li:last-child { border-bottom: none; }
-  .events b { font-size: .78rem; letter-spacing: .08em; }
-  .events code { font-size: .78rem; }
-  .head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
-  .foot { margin-top: 2.5rem; font-size: .82rem; color: #555; border-top: 1px solid #d8d2bd; padding-top: .8rem; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: var(--sans); background: var(--paper); color: var(--ink); line-height: 1.55; font-size: 1rem; }
+  a { color: var(--navy); text-underline-offset: 2px; }
+  a:hover { color: var(--navy-2); }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+  h1, h2, h3 { font-family: var(--serif); color: var(--navy); line-height: 1.2; margin: 0; }
+  p { margin: 0; }
+  code, .mono { font-family: var(--mono); font-size: .86em; }
+  code { background: var(--paper-2); border-radius: 4px; padding: .05em .3em; overflow-wrap: anywhere; }
+  svg { display: block; flex: none; }
+  .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 var(--s4); }
+  .skip { position: absolute; left: -999px; top: 0; background: var(--navy); color: #fff; padding: var(--s2) var(--s4); z-index: 10; }
+  .skip:focus { left: var(--s2); top: var(--s2); }
+
+  /* top bar */
+  .top { border-bottom: 1px solid var(--line); background: var(--paper); }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 3.5rem; }
+  .brand { display: flex; align-items: center; gap: var(--s2); font-family: var(--serif); font-weight: 700; font-size: 1.2rem; color: var(--navy); text-decoration: none; }
+  .brand small { font-family: var(--sans); font-weight: 600; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: .1rem .5rem; }
+  .nav { display: none; gap: var(--s5); font-size: .92rem; }
+  .nav a { text-decoration: none; color: var(--ink); padding: var(--s2) 0; }
+  .nav a:hover { color: var(--navy); text-decoration: underline; }
+  .top-link { display: inline-flex; align-items: center; gap: var(--s2); font-size: .88rem; font-weight: 600; text-decoration: none; border: 1.5px solid var(--navy); border-radius: 8px; padding: .4rem .7rem; min-height: 2.5rem; }
+  .top-link:hover { background: var(--navy); color: #fff; }
+
+  /* hero */
+  .hero { padding: var(--s6) 0 var(--s6); }
+  .hero-grid { display: grid; gap: var(--s6); }
+  .eyebrow { font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--s3); }
+  .hero h1 { font-size: 2.1rem; letter-spacing: -.01em; }
+  .lede { margin-top: var(--s4); font-size: 1.06rem; color: #3a3e4a; max-width: 38rem; }
+  .cta { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); }
+  .btn, button { font: inherit; font-weight: 600; font-size: .92rem; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 2.75rem; padding: .55rem 1rem; border-radius: 8px; border: 1.5px solid var(--navy); background: var(--navy); color: #fff; cursor: pointer; text-decoration: none; }
+  .btn:hover, button:hover { background: var(--navy-2); border-color: var(--navy-2); color: #fff; }
+  .btn.ghost, button.ghost { background: transparent; color: var(--navy); }
+  .btn.ghost:hover, button.ghost:hover { background: var(--navy); color: #fff; }
+  .chip { margin-top: var(--s5); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); max-width: 38rem; }
+  .chip-label { font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); flex-basis: 100%; }
+  .chip-addr { font-family: var(--mono); font-size: .8rem; overflow-wrap: anywhere; flex: 1 1 14rem; min-width: 0; }
+  .chip-actions { display: flex; gap: var(--s2); }
+  .chip button, .chip .btn { min-height: 2.25rem; padding: .3rem .7rem; font-size: .82rem; }
+  .status { margin-top: var(--s4); display: flex; align-items: flex-start; gap: var(--s2); font-size: .88rem; color: var(--muted); max-width: 38rem; }
+  .status::before { content: ""; flex: none; width: .6rem; height: .6rem; border-radius: 50%; background: var(--gold); margin-top: .45rem; }
+  .status.live::before { background: var(--green); box-shadow: 0 0 0 3px rgba(46, 125, 50, .18); }
+  .status.fail::before { background: var(--red); }
+  .banner { margin-top: var(--s4); background: #fff8e1; border: 1.5px solid var(--gold); border-radius: var(--radius); padding: var(--s3) var(--s4); font-size: .9rem; max-width: 38rem; }
+  .banner[hidden] { display: none; }
+
+  /* receipt card in the hero */
+  .receipt { background: var(--card); border: 1.5px solid var(--navy); border-radius: var(--radius); padding: var(--s4); box-shadow: 6px 6px 0 rgba(28, 43, 69, .12); }
+  .receipt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+  .receipt h2 { font-size: .8rem; font-family: var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .receipt ol { list-style: none; margin: var(--s4) 0 0; padding: 0; }
+  .receipt li { display: grid; grid-template-columns: 3.4rem 1fr; gap: var(--s3); align-items: baseline; padding: var(--s3) 0; border-top: 1px dashed var(--line); font-size: .9rem; }
+  .receipt li b { font-family: var(--mono); font-size: .8rem; color: var(--navy); }
+  .receipt li span { min-width: 0; overflow-wrap: anywhere; }
+  .receipt .code-402 { color: var(--amber); }
+  .receipt .code-200 { color: var(--green); }
+
+  .stamp { display: inline-block; flex: none; border: 2px solid var(--green); color: var(--green); border-radius: 4px; padding: .1rem .5rem; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; transform: rotate(-4deg); font-weight: 700; white-space: nowrap; background: rgba(255, 253, 245, .7); }
+  .stamp.mismatch { border-color: var(--red); color: var(--red); }
+  .stamp.unreach { border-color: var(--amber); color: var(--amber); }
+
+  /* sections */
+  section { padding: var(--s6) 0; }
+  section.alt { background: var(--paper-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .sec-head { margin-bottom: var(--s5); max-width: 44rem; }
+  .sec-head h2 { font-size: 1.55rem; }
+  .sec-head p { margin-top: var(--s2); color: #3a3e4a; }
+  .sub-head { font-family: var(--sans); font-size: .78rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: var(--s5) 0 var(--s3); }
+
+  .sub-head span { display: block; margin-top: var(--s1); text-transform: none; letter-spacing: 0; font-weight: 500; font-size: .84rem; }
+
+  /* how it works */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); counter-reset: step; }
+  .steps li { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s3); align-items: center; align-content: start; }
+  .steps .ico { width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; }
+  .steps h3 { font-size: 1.05rem; }
+  .steps h3::before { counter-increment: step; content: counter(step) ". "; color: var(--muted); font-family: var(--sans); font-size: .85rem; font-weight: 700; }
+  .steps p { grid-column: 1 / -1; font-size: .92rem; color: #3a3e4a; }
+
+  /* stats */
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+  .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .tile-label { font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .tile-value { font-family: var(--serif); font-size: 1.6rem; color: var(--navy); line-height: 1.15; overflow-wrap: anywhere; }
+  .tile-hint { font-size: .78rem; color: var(--muted); }
+
+  /* listing cards (markup comes from render.js: .card > .head-row, p x4, div) */
+  .cards { display: grid; gap: var(--s4); }
+  .card { background: var(--card); border: 1.5px solid var(--navy); border-radius: var(--radius); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); min-width: 0; box-shadow: 4px 4px 0 rgba(28, 43, 69, .08); }
+  .card > .head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s3); }
+  .card h3 { font-size: 1.2rem; min-width: 0; overflow-wrap: anywhere; }
+  .card > p { font-size: .93rem; overflow-wrap: anywhere; }
+  .card > p:nth-of-type(1) { color: #3a3e4a; }
+  .card > p:nth-of-type(2) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
+  .card > p:nth-of-type(2) b { font-size: .95rem; color: var(--navy); }
+  .card > p:nth-of-type(3) small { display: flex; gap: var(--s2); align-items: baseline; white-space: nowrap; }
+  .card > p:nth-of-type(3) a, .card > p:nth-of-type(3) span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card > p:nth-of-type(4) { background: var(--paper); border-radius: 6px; padding: var(--s2) var(--s3); }
+  .card > div:last-child:not(.head-row) { margin-top: auto; display: flex; flex-wrap: wrap; gap: var(--s2); padding-top: var(--s1); }
+  .card > div:last-child:not(.head-row) button { flex: 1 1 12rem; }
+  .card > div:last-child:not(.head-row) button:not(:first-child) { background: transparent; color: var(--navy); }
+  .card > div:last-child:not(.head-row) button:not(:first-child):hover { background: var(--navy); color: #fff; }
+  .card small { color: var(--muted); font-size: .82rem; }
+  .badge { display: inline-block; background: var(--navy); color: #fff; border-radius: 999px; padding: .15rem .65rem; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+
+  /* console */
+  .console { margin-top: var(--s5); border: 1.5px solid var(--navy); border-radius: var(--radius); overflow: hidden; background: #101826; }
+  .console-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s2) var(--s4); background: var(--navy); color: #e9e2cb; font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  .console-bar span:last-child { font-weight: 500; letter-spacing: 0; text-transform: none; opacity: .8; }
+  pre { margin: 0; padding: var(--s4); color: #d7f5d7; font-family: var(--mono); font-size: .78rem; line-height: 1.5; overflow: auto; max-height: 26rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* pricing models */
+  .models { display: grid; gap: var(--s3); }
+  .model { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); }
+  .model h3 { font-size: 1.05rem; margin: var(--s2) 0 var(--s1); }
+  .model p { font-size: .9rem; color: #3a3e4a; }
+
+  /* escrow */
+  .escrows { display: grid; gap: var(--s4); }
+  .escrow { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+  .escrow-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2); font-size: .86rem; color: var(--muted); }
+  .escrow-total b { font-family: var(--serif); font-size: 1.5rem; color: var(--navy); }
+  .escrow-total span { color: var(--muted); font-size: .9rem; }
+  .bar { display: flex; height: .75rem; border-radius: 999px; overflow: hidden; background: #e4dcc0; }
+  .seg { height: 100%; }
+  .seg.ok { background: var(--green); } .seg.hold { background: var(--navy-2); } .seg.bad { background: var(--red); }
+  .legend { display: grid; gap: var(--s2); font-size: .9rem; }
+  .legend > div { display: flex; justify-content: space-between; gap: var(--s3); align-items: baseline; }
+  .legend span::before { content: ""; display: inline-block; width: .6rem; height: .6rem; border-radius: 2px; margin-right: var(--s2); background: #999; }
+  .leg.ok span::before { background: var(--green); } .leg.hold span::before { background: var(--navy-2); } .leg.bad span::before { background: var(--red); }
+  .escrow-foot { color: var(--muted); font-size: .82rem; border-top: 1px dashed var(--line); padding-top: var(--s3); }
+
+  /* purchase / ticket rows */
+  .rows { display: grid; gap: var(--s2); }
+  .row { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); display: grid; gap: var(--s2); min-width: 0; }
+  .row-main { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); align-items: baseline; }
+  .row-id { color: var(--navy); white-space: nowrap; }
+  .row-title { color: #3a3e4a; font-size: .92rem; overflow-wrap: anywhere; }
+  .row-facts { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: .86rem; color: var(--muted); }
+  .row-side { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+  .row-side small { color: var(--muted); font-size: .82rem; }
+  .pill { display: inline-block; flex: none; font-size: .68rem; font-weight: 700; letter-spacing: .08em; border-radius: 999px; padding: .12rem .6rem; border: 1px solid; white-space: nowrap; }
+  .pill.ok { color: var(--green); background: #edf6ee; } .pill.hold { color: var(--navy); background: #e8ecf4; }
+  .pill.warn { color: var(--amber); background: #fbf3d6; } .pill.bad { color: var(--red); background: #fbeceb; }
+  .pill.mute { color: var(--muted); background: #efece2; }
+
+  /* timeline + checks */
+  .timeline { list-style: none; margin: 0; padding: 0 0 0 var(--s4); border-left: 2px solid var(--line); display: grid; gap: var(--s3); }
+  .ev { position: relative; display: grid; gap: var(--s1); min-width: 0; }
+  .ev::before { content: ""; position: absolute; left: calc(-1 * var(--s4) - .4rem); top: .4rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--green); border: 2px solid var(--paper); }
+  .ev.refused::before { background: var(--gold); } .ev.failed::before { background: var(--red); }
+  .ev-label { font-size: .92rem; overflow-wrap: anywhere; }
+  .ev-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); font-size: .82rem; }
+  .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .check { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); min-width: 0; }
+  .check-body { display: grid; gap: var(--s1); min-width: 0; padding-left: 1.6rem; position: relative; }
+  .check-body::before { content: ""; position: absolute; left: 0; top: .2rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--green); }
+  .check-body::after { content: ""; position: absolute; left: .33rem; top: .38rem; width: .28rem; height: .5rem; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .check.fail .check-body::before { background: var(--red); } .check.fail .check-body::after { display: none; }
+  .check b { font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+  .check small { color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+  .two-col { display: grid; gap: var(--s6); }
+  .more { margin-top: var(--s3); }
+  .more summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--navy); padding: var(--s3) 0; min-height: 2.75rem; }
+  .more[open] summary { margin-bottom: var(--s2); }
+
+  /* states */
+  .state { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: var(--s4); color: var(--muted); font-size: .92rem; display: flex; align-items: center; gap: var(--s3); background: rgba(255, 253, 245, .5); }
+  .state.loading::before { content: ""; flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--navy); animation: spin .9s linear infinite; }
+  .state.error { border-color: var(--red); color: #7d1a14; background: #fbeceb; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .state.loading::before { animation: none; } }
+
+  /* form (gateway page) */
+  .desk { background: var(--card); border: 1.5px solid var(--navy); border-radius: var(--radius); padding: var(--s4); display: grid; gap: var(--s4); }
+  .field { display: grid; gap: var(--s1); }
+  .field label { font-size: .86rem; font-weight: 600; color: var(--navy); }
+  .field small { color: var(--muted); font-size: .8rem; }
+  input { font: inherit; font-family: var(--mono); font-size: .85rem; width: 100%; min-height: 2.75rem; padding: .5rem .7rem; border: 1.5px solid #8a8672; border-radius: 8px; background: #fff; color: var(--ink); }
+  input[readonly] { background: var(--paper); }
+  input::placeholder { color: #77745f; }
+  .desk-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .note { background: #fff8e1; border: 1px solid var(--gold); border-radius: var(--radius); padding: var(--s3) var(--s4); font-size: .9rem; }
+  .meta-line { margin-top: var(--s4); font-size: .9rem; color: #3a3e4a; overflow-wrap: anywhere; }
+  .plain-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: var(--s2); font-size: .94rem; }
+
+  /* footer */
+  footer { background: var(--navy); color: #e9e2cb; padding: var(--s6) 0; font-size: .88rem; }
+  footer a { color: #fff; }
+  footer :focus-visible { outline-color: #fff; }
+  .foot-grid { display: grid; gap: var(--s5); }
+  .foot-brand { font-family: var(--serif); font-size: 1.2rem; font-weight: 700; color: #fff; }
+  .foot-grid h3 { font-family: var(--sans); color: #b9c2d6; font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; margin-bottom: var(--s2); }
+  .foot-grid ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+  .foot-grid li { overflow-wrap: anywhere; }
+  .foot-grid .mono { font-size: .78rem; }
+  .foot-powered { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid rgba(255,255,255,.18); text-align: center; font-size: .82rem; letter-spacing: .08em; text-transform: uppercase; }
+  .foot-powered a { text-decoration: none; color: #e9e2cb; }
+  .foot-powered strong { color: #fff; font-family: var(--serif); font-size: 1.05rem; letter-spacing: 0; text-transform: none; margin-left: .25em; }
+
+  @media (min-width: 720px) {
+    .wrap { padding: 0 var(--s6); }
+    .nav { display: flex; }
+    .hero { padding: var(--s7) 0; }
+    .hero h1 { font-size: 2.9rem; }
+    section { padding: var(--s7) 0; }
+    .steps { grid-template-columns: repeat(2, 1fr); }
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .models { grid-template-columns: repeat(3, 1fr); }
+    .escrows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .tile:last-child:nth-child(odd) { grid-column: auto; }
+    .row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.5fr) minmax(0, 1.05fr); align-items: center; gap: var(--s4); }
+    .row-side { justify-content: flex-end; }
+    .foot-grid { grid-template-columns: 1.4fr 1fr 1fr 1fr; }
+    .desk { padding: var(--s5); grid-template-columns: 1fr 1fr; }
+    .desk > .wide { grid-column: 1 / -1; }
+  }
+  @media (min-width: 1040px) {
+    .hero-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: var(--s7); }
+    .steps { grid-template-columns: repeat(4, 1fr); }
+    .two-col { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  }
 </style>
 </head>
 <body>
-<div class="head-row">
-  <div>
-    <h1>Gen402 <small>v3</small></h1>
-    <p class="subtitle">x402 Data Marketplace — paid data on GenLayer, verified by validators.</p>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="1" y="1" width="26" height="26" rx="6" fill="#1c2b45"/><path d="M8 14.5l4 4 8-9" fill="none" stroke="#f5efdc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gen402</span><small>Gateway</small></a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#market">Listings</a>
+      <a href="#desk-sec">Ticket desk</a>
+      <a href="#console">Answer</a>
+    </nav>
+    <a class="top-link" href="https://github.com/isnoop4/genlayer-x402-marketplace" target="_blank" rel="noopener noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg><span>GitHub</span></a>
   </div>
-  <span class="stamp">Live · Studionet</span>
+</header>
+
+<main id="main">
+<div class="hero">
+  <div class="wrap">
+    <p class="eyebrow">x402 gateway · GenLayer studionet</p>
+    <h1>Request paid data with a ticket.</h1>
+    <p class="lede">This gateway answers HTTP 402 with a price, and releases data only after it has consumed your call ticket on-chain and that transaction is finalized.</p>
+    <p class="meta-line" id="meta" role="status">Loading…</p>
+  </div>
 </div>
-<p id="meta">Loading…</p>
 
-<p class="label">Marketplace · listings</p>
-<div id="listings"></div>
+<section class="alt" id="how" aria-labelledby="how-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">Try the 402 flow</p>
+      <h2 id="how-h">From price to data in four steps</h2>
+    </div>
+    <ol class="steps">
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span><h3>Ask, get a price</h3><p>Press <b>Request without ticket</b> on a listing. You get HTTP 402 with a machine-readable price.</p></li>
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><h3>Pay into escrow</h3><p>From your own account: <code>buy_access</code> or <code>buy_credits</code>. The payment is held for the dispute window.</p></li>
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6z"/><path d="M14 6v12" stroke-dasharray="2 3"/></svg></span><h3>Reserve a call</h3><p>Press <b>Make a secret</b>, then call <code>reserve_calls(listing, commitment)</code> from the buyer account. Wait for FINALIZED and note the ticket id.</p></li>
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg></span><h3>Request with the ticket</h3><p>Enter the ticket id and press <b>Request with ticket</b>. One ticket is one call. A second use is refused by the contract.</p></li>
+    </ol>
+  </div>
+</section>
 
-<h2>Try the 402 flow</h2>
-<ol>
-  <li>Pick a listing and click <b>Request without ticket</b> — you get HTTP 402 with a machine-readable price.</li>
-  <li>Pay on-chain from your own account (<code>buy_access</code> or <code>buy_credits</code>). The payment is held in escrow for the dispute window.</li>
-  <li>Click <b>Make a secret</b>, then reserve a call from the buyer account: <code>reserve_calls(listing, commitment)</code>. The contract takes the call out of your credits and returns a ticket id. Wait for FINALIZED.</li>
-  <li>Enter the ticket id and click <b>Request with ticket</b>. The gateway checks the ticket in finalized contract state, consumes it on-chain, and releases the data only after that consumption is finalized. One ticket is one call; a second use is refused by the contract.</li>
-</ol>
-<p><small>From a terminal: <code>node gateway/client.mjs new-secret</code>, <code>node deploy/interact.mjs reserve 2 &lt;commitment&gt;</code>, then <code>TICKET_SECRET=0x… node gateway/client.mjs http://localhost:8787 2 &lt;ticket id&gt;</code>.</small></p>
-<button id="make-secret" type="button">Make a secret</button><br>
-<label>Ticket secret (stays in this tab) <input id="secret" placeholder="0x… (64 hex chars)" autocomplete="off"></label><br>
-<label>Commitment (public, goes on-chain) <input id="commitment" readonly placeholder="sha256 of the secret"></label><br>
-<label>Ticket id <input id="ticket" placeholder="number returned by reserve_calls" inputmode="numeric"></label><br>
-<label>Tx hash only (first flow) <input id="tx" placeholder="0x… (64 hex chars)"></label><br>
-<label>Buyer address <input id="buyer" placeholder="0x…"></label><br>
-<small>A transaction hash, an address and a ticket id are public on the explorer, so none of them is accepted as proof. <b>Send tx hash only</b> shows the refusal.</small>
+<section id="desk-sec" aria-labelledby="desk-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">Ticket desk</p>
+      <h2 id="desk-h">Your secret and ticket</h2>
+      <p>The secret is made in this tab and stays here until you press <b>Request with ticket</b>. Only its hash goes on-chain.</p>
+    </div>
+    <div class="desk">
+      <div class="field wide">
+        <label for="secret">Ticket secret</label>
+        <input id="secret" placeholder="0x… (64 hex chars)" autocomplete="off" spellcheck="false">
+        <small>Stays in this tab. Keep it private until you request.</small>
+      </div>
+      <div class="field wide">
+        <label for="commitment">Commitment</label>
+        <input id="commitment" readonly placeholder="sha256 of the secret" spellcheck="false">
+        <small>Public. This is what you pass to reserve_calls.</small>
+      </div>
+      <div class="field">
+        <label for="ticket">Ticket id</label>
+        <input id="ticket" placeholder="number returned by reserve_calls" inputmode="numeric" autocomplete="off">
+      </div>
+      <div class="desk-actions wide">
+        <button id="make-secret" type="button">Make a secret</button>
+        <button id="check-ticket" type="button" class="ghost">Check ticket state</button>
+      </div>
+      <p class="note wide">A transaction hash, an address and a ticket id are public on the explorer, so none of them is accepted as proof. Fill the two fields below and press <b>Send tx hash only</b> on a listing to see the refusal.</p>
+      <div class="field">
+        <label for="tx">Tx hash only (first flow)</label>
+        <input id="tx" placeholder="0x… (64 hex chars)" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="buyer">Buyer address</label>
+        <input id="buyer" placeholder="0x…" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+    <p class="meta-line"><small>From a terminal: <code>node gateway/client.mjs new-secret</code>, <code>node deploy/interact.mjs reserve 2 &lt;commitment&gt;</code>, then <code>TICKET_SECRET=0x… node gateway/client.mjs http://localhost:8787 2 &lt;ticket id&gt;</code>.</small></p>
+  </div>
+</section>
 
-<h2>Result</h2>
-<pre id="out">Nothing yet.</pre>
+<section class="alt" id="market" aria-labelledby="market-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">Marketplace</p>
+      <h2 id="market-h">Listings</h2>
+      <p>Read from the contract by this gateway, with the last delivery verdict.</p>
+    </div>
+    <div class="cards" id="listings"></div>
+    <div class="console" id="console">
+      <div class="console-bar"><span>Gateway answer</span><span id="out-label">nothing requested yet</span></div>
+      <pre id="out" tabindex="0" aria-live="polite">Nothing yet.</pre>
+    </div>
+    <p class="meta-line"><small>Recorded on-chain activity (deploy, seeding, live checks with transaction links) is on the public project page and in <code>deployment.json</code>.</small></p>
+  </div>
+</section>
+</main>
 
-<p><small>Recorded on-chain activity (deploy, seeding, live checks with transaction links) is on the public project page and in <code>deployment.json</code>.</small></p>
-
-<p class="foot">Gen402 · one Intelligent Contract, three pricing models, zero middlemen. No facilitator, no API keys: you pay the contract, your payment sits in escrow for the dispute window, you reserve calls on-chain, and the gateway releases data only after the contract has consumed your ticket.</p>
+<footer>
+  <div class="wrap foot-grid">
+    <div>
+      <p class="foot-brand">Gen402</p>
+      <p>One Intelligent Contract, three pricing models, no middleman. You pay the contract, the payment sits in escrow for the dispute window, you reserve calls on-chain, and the gateway releases data only after the contract has consumed your ticket.</p>
+    </div>
+    <div>
+      <h3>Network</h3>
+      <ul>
+        <li>GenLayer studionet</li>
+        <li>Chain 61999</li>
+        <li>Dispute window 24 hours</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Contract</h3>
+      <ul>
+        <li><a class="mono" href="https://explorer-studio.genlayer.com/address/0x08D144F944fB505830BB68eE408d168e92579A3F" target="_blank" rel="noopener noreferrer">0x08D144F944fB505830BB68eE408d168e92579A3F</a></li>
+        <li>Deploy tx <a class="mono" href="https://explorer-studio.genlayer.com/tx/0x8d5efa3c67c754fd5598b3801e32b08e12e505084eb13821b035dc67cb1452d3" target="_blank" rel="noopener noreferrer">0x8d5efa3c…1452d3</a> (FINALIZED)</li>
+        <li>First contract <span class="mono">0x3B0850…55B4</span>: superseded, left untouched</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Source</h3>
+      <ul>
+        <li><a href="https://github.com/isnoop4/genlayer-x402-marketplace" target="_blank" rel="noopener noreferrer">GitHub repository</a></li>
+        <li><a href="https://github.com/isnoop4/genlayer-x402-marketplace#readme" target="_blank" rel="noopener noreferrer">README and live-check results</a></li>
+        <li><a href="https://github.com/isnoop4/genlayer-x402-marketplace/blob/main/contracts/marketplace.py" target="_blank" rel="noopener noreferrer">Contract source</a></li>
+      </ul>
+    </div>
+  <div class="wrap foot-powered">
+    <a href="https://www.genlayer.com" target="_blank" rel="noopener noreferrer">Powered by <strong>GenLayer</strong></a>
+  </div>
+</footer>
 
 <script src="/render.js"></script>
 <script src="/app.js"></script>

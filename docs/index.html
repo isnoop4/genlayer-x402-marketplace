@@ -3,179 +3,420 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Gen402: pay-per-call data on GenLayer. Payments held in escrow, calls reserved as on-chain tickets, delivery verified by validators.">
+<meta name="theme-color" content="#1c2b45">
 <title>Gen402 — x402 Data Marketplace on GenLayer</title>
 <style>
-  :root { --paper: #f5efdc; --card: #fffdf2; --ink: #22242a; --navy: #1c2b45; --green: #2e7d32; --line: #232323; }
+  :root {
+    --paper: #f5efdc; --paper-2: #efe7cf; --card: #fffdf5; --ink: #1f2430; --muted: #585c68;
+    --navy: #1c2b45; --navy-2: #2a3f66; --line: #d6ccab; --green: #2e7d32; --red: #b3261e;
+    --amber: #7a5f00; --gold: #c9a227;
+    --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem; --s8: 4rem;
+    --serif: Georgia, 'Times New Roman', serif;
+    --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    --radius: 10px;
+  }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, sans-serif; background: var(--paper); color: var(--ink); max-width: 880px; margin: 0 auto; padding: 2rem 1rem 3rem; line-height: 1.5; }
-  h1 { font-family: Georgia, 'Times New Roman', serif; font-size: 2rem; margin: 0 0 .3rem; }
-  h1 small { font-size: 1rem; vertical-align: super; color: #555; }
-  h2 { font-family: Georgia, 'Times New Roman', serif; font-size: 1.3rem; margin: 2rem 0 .5rem; }
-  .subtitle { margin: 0 0 1rem; color: #444; }
-  .meta { font-size: .85rem; }
-  .meta code { font-size: .8rem; }
-  .label { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: #555; margin: 0 0 .4rem; }
-  .card { background: var(--card); border: 1.5px solid var(--line); border-radius: 6px; padding: 1rem 1.2rem; margin: 1rem 0; }
-  .card h3 { font-family: Georgia, 'Times New Roman', serif; font-size: 1.25rem; margin: 0 0 .3rem; }
-  .badge { display: inline-block; background: #eee; border: 1px solid #999; border-radius: 999px; padding: .1rem .6rem; font-size: .8rem; }
-  .stamp { display: inline-block; border: 2px solid var(--green); color: var(--green); border-radius: 4px; padding: .05rem .5rem; font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; transform: rotate(-4deg); font-weight: 700; }
-  .stamp.mismatch { border-color: #b3261e; color: #b3261e; }
-  .stamp.unreach { border-color: #8a6d00; color: #8a6d00; }
-  .note { background: #fff8e1; border: 1.5px solid #c9a227; border-radius: 6px; padding: 1rem 1.2rem; margin: 1rem 0; }
-  pre { background: #111; color: #d6ffd6; padding: .8rem; border-radius: 6px; overflow: auto; font-size: .8rem; }
-  button { background: var(--navy); color: #fff; border: 1.5px solid var(--navy); border-radius: 4px; padding: .5rem .9rem; margin: .2rem .2rem .2rem 0; cursor: pointer; font-weight: 600; }
-  button:hover { background: #2a3f66; }
-  input { padding: .45rem .7rem; margin: .2rem .2rem .2rem 0; width: 26rem; max-width: 100%; border: 1.5px solid var(--line); border-radius: 4px; background: #fff; }
-  small { color: #555; }
-  a { color: var(--navy); }
-  .events { list-style: none; padding: 0; margin: 0; }
-  .events li { padding: .45rem 0; border-bottom: 1px solid #d8d2bd; font-size: .92rem; }
-  .events li:last-child { border-bottom: none; }
-  .events b { font-size: .78rem; letter-spacing: .08em; }
-  .events code { font-size: .78rem; }
-  .head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
-  .foot { margin-top: 2.5rem; font-size: .82rem; color: #555; border-top: 1px solid #d8d2bd; padding-top: .8rem; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: var(--sans); background: var(--paper); color: var(--ink); line-height: 1.55; font-size: 1rem; }
+  a { color: var(--navy); text-underline-offset: 2px; }
+  a:hover { color: var(--navy-2); }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+  h1, h2, h3 { font-family: var(--serif); color: var(--navy); line-height: 1.2; margin: 0; }
+  p { margin: 0; }
+  code, .mono { font-family: var(--mono); font-size: .86em; }
+  code { background: var(--paper-2); border-radius: 4px; padding: .05em .3em; overflow-wrap: anywhere; }
+  svg { display: block; flex: none; }
+  .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 var(--s4); }
+  .skip { position: absolute; left: -999px; top: 0; background: var(--navy); color: #fff; padding: var(--s2) var(--s4); z-index: 10; }
+  .skip:focus { left: var(--s2); top: var(--s2); }
+
+  /* top bar */
+  .top { border-bottom: 1px solid var(--line); background: var(--paper); }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 3.5rem; }
+  .brand { display: flex; align-items: center; gap: var(--s2); font-family: var(--serif); font-weight: 700; font-size: 1.2rem; color: var(--navy); text-decoration: none; }
+  .brand small { font-family: var(--sans); font-weight: 600; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: .1rem .5rem; }
+  .nav { display: none; gap: var(--s5); font-size: .92rem; }
+  .nav a { text-decoration: none; color: var(--ink); padding: var(--s2) 0; }
+  .nav a:hover { color: var(--navy); text-decoration: underline; }
+  .top-link { display: inline-flex; align-items: center; gap: var(--s2); font-size: .88rem; font-weight: 600; text-decoration: none; border: 1.5px solid var(--navy); border-radius: 8px; padding: .4rem .7rem; min-height: 2.5rem; }
+  .top-link:hover { background: var(--navy); color: #fff; }
+
+  /* hero */
+  .hero { padding: var(--s6) 0 var(--s6); }
+  .hero-grid { display: grid; gap: var(--s6); }
+  .eyebrow { font-size: .72rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--s3); }
+  .hero h1 { font-size: 2.1rem; letter-spacing: -.01em; }
+  .lede { margin-top: var(--s4); font-size: 1.06rem; color: #3a3e4a; max-width: 38rem; }
+  .cta { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); }
+  .btn, button { font: inherit; font-weight: 600; font-size: .92rem; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 2.75rem; padding: .55rem 1rem; border-radius: 8px; border: 1.5px solid var(--navy); background: var(--navy); color: #fff; cursor: pointer; text-decoration: none; }
+  .btn:hover, button:hover { background: var(--navy-2); border-color: var(--navy-2); color: #fff; }
+  .btn.ghost, button.ghost { background: transparent; color: var(--navy); }
+  .btn.ghost:hover, button.ghost:hover { background: var(--navy); color: #fff; }
+  .chip { margin-top: var(--s5); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); max-width: 38rem; }
+  .chip-label { font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); flex-basis: 100%; }
+  .chip-addr { font-family: var(--mono); font-size: .8rem; overflow-wrap: anywhere; flex: 1 1 14rem; min-width: 0; }
+  .chip-actions { display: flex; gap: var(--s2); }
+  .chip button, .chip .btn { min-height: 2.25rem; padding: .3rem .7rem; font-size: .82rem; }
+  .status { margin-top: var(--s4); display: flex; align-items: flex-start; gap: var(--s2); font-size: .88rem; color: var(--muted); max-width: 38rem; }
+  .status::before { content: ""; flex: none; width: .6rem; height: .6rem; border-radius: 50%; background: var(--gold); margin-top: .45rem; }
+  .status.live::before { background: var(--green); box-shadow: 0 0 0 3px rgba(46, 125, 50, .18); }
+  .status.fail::before { background: var(--red); }
+  .banner { margin-top: var(--s4); background: #fff8e1; border: 1.5px solid var(--gold); border-radius: var(--radius); padding: var(--s3) var(--s4); font-size: .9rem; max-width: 38rem; }
+  .banner[hidden] { display: none; }
+
+  /* receipt card in the hero */
+  .receipt { background: var(--card); border: 1.5px solid var(--navy); border-radius: var(--radius); padding: var(--s4); box-shadow: 6px 6px 0 rgba(28, 43, 69, .12); }
+  .receipt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+  .receipt h2 { font-size: .8rem; font-family: var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .receipt ol { list-style: none; margin: var(--s4) 0 0; padding: 0; }
+  .receipt li { display: grid; grid-template-columns: 3.4rem 1fr; gap: var(--s3); align-items: baseline; padding: var(--s3) 0; border-top: 1px dashed var(--line); font-size: .9rem; }
+  .receipt li b { font-family: var(--mono); font-size: .8rem; color: var(--navy); }
+  .receipt li span { min-width: 0; overflow-wrap: anywhere; }
+  .receipt .code-402 { color: var(--amber); }
+  .receipt .code-200 { color: var(--green); }
+
+  .stamp { display: inline-block; flex: none; border: 2px solid var(--green); color: var(--green); border-radius: 4px; padding: .1rem .5rem; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; transform: rotate(-4deg); font-weight: 700; white-space: nowrap; background: rgba(255, 253, 245, .7); }
+  .stamp.mismatch { border-color: var(--red); color: var(--red); }
+  .stamp.unreach { border-color: var(--amber); color: var(--amber); }
+
+  /* sections */
+  section { padding: var(--s6) 0; }
+  section.alt { background: var(--paper-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .sec-head { margin-bottom: var(--s5); max-width: 44rem; }
+  .sec-head h2 { font-size: 1.55rem; }
+  .sec-head p { margin-top: var(--s2); color: #3a3e4a; }
+  .sub-head { font-family: var(--sans); font-size: .78rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: var(--s5) 0 var(--s3); }
+
+  .sub-head span { display: block; margin-top: var(--s1); text-transform: none; letter-spacing: 0; font-weight: 500; font-size: .84rem; }
+
+  /* how it works */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); counter-reset: step; }
+  .steps li { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s3); align-items: center; align-content: start; }
+  .steps .ico { width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; }
+  .steps h3 { font-size: 1.05rem; }
+  .steps h3::before { counter-increment: step; content: counter(step) ". "; color: var(--muted); font-family: var(--sans); font-size: .85rem; font-weight: 700; }
+  .steps p { grid-column: 1 / -1; font-size: .92rem; color: #3a3e4a; }
+
+  /* stats */
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+  .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .tile-label { font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .tile-value { font-family: var(--serif); font-size: 1.6rem; color: var(--navy); line-height: 1.15; overflow-wrap: anywhere; }
+  .tile-hint { font-size: .78rem; color: var(--muted); }
+
+  /* listing cards (markup comes from render.js: .card > .head-row, p x4, div) */
+  .cards { display: grid; gap: var(--s4); }
+  .card { background: var(--card); border: 1.5px solid var(--navy); border-radius: var(--radius); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); min-width: 0; box-shadow: 4px 4px 0 rgba(28, 43, 69, .08); }
+  .card > .head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s3); }
+  .card h3 { font-size: 1.2rem; min-width: 0; overflow-wrap: anywhere; }
+  .card > p { font-size: .93rem; overflow-wrap: anywhere; }
+  .card > p:nth-of-type(1) { color: #3a3e4a; }
+  .card > p:nth-of-type(2) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
+  .card > p:nth-of-type(2) b { font-size: .95rem; color: var(--navy); }
+  .card > p:nth-of-type(3) small { display: flex; gap: var(--s2); align-items: baseline; white-space: nowrap; }
+  .card > p:nth-of-type(3) a, .card > p:nth-of-type(3) span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card > p:nth-of-type(4) { background: var(--paper); border-radius: 6px; padding: var(--s2) var(--s3); }
+  .card > div:last-child:not(.head-row) { margin-top: auto; display: flex; flex-wrap: wrap; gap: var(--s2); padding-top: var(--s1); }
+  .card > div:last-child:not(.head-row) button { flex: 1 1 12rem; }
+  .card > div:last-child:not(.head-row) button:not(:first-child) { background: transparent; color: var(--navy); }
+  .card > div:last-child:not(.head-row) button:not(:first-child):hover { background: var(--navy); color: #fff; }
+  .card small { color: var(--muted); font-size: .82rem; }
+  .badge { display: inline-block; background: var(--navy); color: #fff; border-radius: 999px; padding: .15rem .65rem; font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+
+  /* console */
+  .console { margin-top: var(--s5); border: 1.5px solid var(--navy); border-radius: var(--radius); overflow: hidden; background: #101826; }
+  .console-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s2) var(--s4); background: var(--navy); color: #e9e2cb; font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  .console-bar span:last-child { font-weight: 500; letter-spacing: 0; text-transform: none; opacity: .8; }
+  pre { margin: 0; padding: var(--s4); color: #d7f5d7; font-family: var(--mono); font-size: .78rem; line-height: 1.5; overflow: auto; max-height: 26rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* pricing models */
+  .models { display: grid; gap: var(--s3); }
+  .model { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); }
+  .model h3 { font-size: 1.05rem; margin: var(--s2) 0 var(--s1); }
+  .model p { font-size: .9rem; color: #3a3e4a; }
+
+  /* escrow */
+  .escrows { display: grid; gap: var(--s4); }
+  .escrow { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+  .escrow-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2); font-size: .86rem; color: var(--muted); }
+  .escrow-total b { font-family: var(--serif); font-size: 1.5rem; color: var(--navy); }
+  .escrow-total span { color: var(--muted); font-size: .9rem; }
+  .bar { display: flex; height: .75rem; border-radius: 999px; overflow: hidden; background: #e4dcc0; }
+  .seg { height: 100%; }
+  .seg.ok { background: var(--green); } .seg.hold { background: var(--navy-2); } .seg.bad { background: var(--red); }
+  .legend { display: grid; gap: var(--s2); font-size: .9rem; }
+  .legend > div { display: flex; justify-content: space-between; gap: var(--s3); align-items: baseline; }
+  .legend span::before { content: ""; display: inline-block; width: .6rem; height: .6rem; border-radius: 2px; margin-right: var(--s2); background: #999; }
+  .leg.ok span::before { background: var(--green); } .leg.hold span::before { background: var(--navy-2); } .leg.bad span::before { background: var(--red); }
+  .escrow-foot { color: var(--muted); font-size: .82rem; border-top: 1px dashed var(--line); padding-top: var(--s3); }
+
+  /* purchase / ticket rows */
+  .rows { display: grid; gap: var(--s2); }
+  .row { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); display: grid; gap: var(--s2); min-width: 0; }
+  .row-main { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); align-items: baseline; }
+  .row-id { color: var(--navy); white-space: nowrap; }
+  .row-title { color: #3a3e4a; font-size: .92rem; overflow-wrap: anywhere; }
+  .row-facts { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: .86rem; color: var(--muted); }
+  .row-side { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+  .row-side small { color: var(--muted); font-size: .82rem; }
+  .pill { display: inline-block; flex: none; font-size: .68rem; font-weight: 700; letter-spacing: .08em; border-radius: 999px; padding: .12rem .6rem; border: 1px solid; white-space: nowrap; }
+  .pill.ok { color: var(--green); background: #edf6ee; } .pill.hold { color: var(--navy); background: #e8ecf4; }
+  .pill.warn { color: var(--amber); background: #fbf3d6; } .pill.bad { color: var(--red); background: #fbeceb; }
+  .pill.mute { color: var(--muted); background: #efece2; }
+
+  /* timeline + checks */
+  .timeline { list-style: none; margin: 0; padding: 0 0 0 var(--s4); border-left: 2px solid var(--line); display: grid; gap: var(--s3); }
+  .ev { position: relative; display: grid; gap: var(--s1); min-width: 0; }
+  .ev::before { content: ""; position: absolute; left: calc(-1 * var(--s4) - .4rem); top: .4rem; width: .7rem; height: .7rem; border-radius: 50%; background: var(--green); border: 2px solid var(--paper); }
+  .ev.refused::before { background: var(--gold); } .ev.failed::before { background: var(--red); }
+  .ev-label { font-size: .92rem; overflow-wrap: anywhere; }
+  .ev-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); font-size: .82rem; }
+  .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .check { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); min-width: 0; }
+  .check-body { display: grid; gap: var(--s1); min-width: 0; padding-left: 1.6rem; position: relative; }
+  .check-body::before { content: ""; position: absolute; left: 0; top: .2rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--green); }
+  .check-body::after { content: ""; position: absolute; left: .33rem; top: .38rem; width: .28rem; height: .5rem; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .check.fail .check-body::before { background: var(--red); } .check.fail .check-body::after { display: none; }
+  .check b { font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+  .check small { color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+  .two-col { display: grid; gap: var(--s6); }
+  .more { margin-top: var(--s3); }
+  .more summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--navy); padding: var(--s3) 0; min-height: 2.75rem; }
+  .more[open] summary { margin-bottom: var(--s2); }
+
+  /* states */
+  .state { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: var(--s4); color: var(--muted); font-size: .92rem; display: flex; align-items: center; gap: var(--s3); background: rgba(255, 253, 245, .5); }
+  .state.loading::before { content: ""; flex: none; width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--navy); animation: spin .9s linear infinite; }
+  .state.error { border-color: var(--red); color: #7d1a14; background: #fbeceb; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .state.loading::before { animation: none; } }
+
+  /* form (gateway page) */
+  .desk { background: var(--card); border: 1.5px solid var(--navy); border-radius: var(--radius); padding: var(--s4); display: grid; gap: var(--s4); }
+  .field { display: grid; gap: var(--s1); }
+  .field label { font-size: .86rem; font-weight: 600; color: var(--navy); }
+  .field small { color: var(--muted); font-size: .8rem; }
+  input { font: inherit; font-family: var(--mono); font-size: .85rem; width: 100%; min-height: 2.75rem; padding: .5rem .7rem; border: 1.5px solid #8a8672; border-radius: 8px; background: #fff; color: var(--ink); }
+  input[readonly] { background: var(--paper); }
+  input::placeholder { color: #77745f; }
+  .desk-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .note { background: #fff8e1; border: 1px solid var(--gold); border-radius: var(--radius); padding: var(--s3) var(--s4); font-size: .9rem; }
+  .meta-line { margin-top: var(--s4); font-size: .9rem; color: #3a3e4a; overflow-wrap: anywhere; }
+  .plain-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: var(--s2); font-size: .94rem; }
+
+  /* footer */
+  footer { background: var(--navy); color: #e9e2cb; padding: var(--s6) 0; font-size: .88rem; }
+  footer a { color: #fff; }
+  footer :focus-visible { outline-color: #fff; }
+  .foot-grid { display: grid; gap: var(--s5); }
+  .foot-brand { font-family: var(--serif); font-size: 1.2rem; font-weight: 700; color: #fff; }
+  .foot-grid h3 { font-family: var(--sans); color: #b9c2d6; font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; margin-bottom: var(--s2); }
+  .foot-grid ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+  .foot-grid li { overflow-wrap: anywhere; }
+  .foot-grid .mono { font-size: .78rem; }
+  .foot-powered { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid rgba(255,255,255,.18); text-align: center; font-size: .82rem; letter-spacing: .08em; text-transform: uppercase; }
+  .foot-powered a { text-decoration: none; color: #e9e2cb; }
+  .foot-powered strong { color: #fff; font-family: var(--serif); font-size: 1.05rem; letter-spacing: 0; text-transform: none; margin-left: .25em; }
+
+  @media (min-width: 720px) {
+    .wrap { padding: 0 var(--s6); }
+    .nav { display: flex; }
+    .hero { padding: var(--s7) 0; }
+    .hero h1 { font-size: 2.9rem; }
+    section { padding: var(--s7) 0; }
+    .steps { grid-template-columns: repeat(2, 1fr); }
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .models { grid-template-columns: repeat(3, 1fr); }
+    .escrows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .tile:last-child:nth-child(odd) { grid-column: auto; }
+    .row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.5fr) minmax(0, 1.05fr); align-items: center; gap: var(--s4); }
+    .row-side { justify-content: flex-end; }
+    .foot-grid { grid-template-columns: 1.4fr 1fr 1fr 1fr; }
+    .desk { padding: var(--s5); grid-template-columns: 1fr 1fr; }
+    .desk > .wide { grid-column: 1 / -1; }
+  }
+  @media (min-width: 1040px) {
+    .hero-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: var(--s7); }
+    .steps { grid-template-columns: repeat(4, 1fr); }
+    .two-col { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  }
 </style>
 </head>
-<body>
-<div class="head-row">
-  <div>
-    <h1>Gen402 <small>v3</small></h1>
-    <p class="subtitle">x402 Data Marketplace — paid data on GenLayer, verified by validators.</p>
+<body data-contract="0x08D144F944fB505830BB68eE408d168e92579A3F">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="1" y="1" width="26" height="26" rx="6" fill="#1c2b45"/><path d="M8 14.5l4 4 8-9" fill="none" stroke="#f5efdc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gen402</span><small>Milestone 1</small></a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#market">Listings</a>
+      <a href="#escrow-sec">Escrow</a>
+      <a href="#tickets-sec">Tickets</a>
+      <a href="#activity-sec">Activity</a>
+    </nav>
+    <a class="top-link" href="https://github.com/isnoop4/genlayer-x402-marketplace" target="_blank" rel="noopener noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg><span>GitHub</span></a>
   </div>
-  <span class="stamp">Live · Studionet</span>
-</div>
-<p class="meta">Contract <a href="https://explorer-studio.genlayer.com/address/0x08D144F944fB505830BB68eE408d168e92579A3F" target="_blank">0x08D1…9A3F</a> · <b>studionet (chain 61999)</b> · Milestone 1 contract<br>
-<small>Deploy tx <code>0x8d5efa3c67c754fd5598b3801e32b08e12e505084eb13821b035dc67cb1452d3</code> (FINALIZED) · dispute window 24 hours</small><br>
-<small>First contract <code>0x3B0850628992B0F322D1Af7196a9337AdF7655B4</code>: superseded, left untouched.</small></p>
+</header>
 
-<div class="note"><p class="label">Static GitHub Pages demo</p>
-The listings, prices and AI verdict below are read from the live studionet contract when the page loads
-(recorded values are shown if the network read fails — the status line says which).
-<b>Request without ticket</b> shows the exact HTTP 402 answer the gateway returns (built here, in your browser).
-Serving paid data needs the gateway running — see
-<a href="https://github.com/isnoop4/genlayer-x402-marketplace#readme">the repo README</a>.</div>
-
-<p class="label">Marketplace · listings</p>
-<p class="meta" id="live">Showing recorded values…</p>
-
-<div id="listings"></div>
-
-<h2>How a paid request is checked</h2>
-<ol>
-  <li><b>No ticket</b> → HTTP 402 with a machine-readable price (click <b>Request without ticket</b> on a listing).</li>
-  <li><b>Pay on-chain</b> from your own account: <code>buy_access</code> (paywall, subscription) or <code>buy_credits</code> (metered). The payment is <b>held in escrow</b>: the seller can withdraw it only after the 24-hour dispute window, or earlier once validators record a MATCH verdict for the listing. A MISMATCH or UNREACHABLE verdict freezes it for refunds.</li>
-  <li><b>Reserve calls on-chain</b>: make a random secret and call <code>reserve_calls(listing, sha256(secret))</code> from the buyer account. The contract takes the calls out of your credits and creates one single-use <b>ticket</b> per commitment. Several commitments reserve several calls in one transaction.</li>
-  <li><b>Request with the ticket</b>: send the ticket id and the secret. The gateway reads the ticket from finalized contract state, calls <code>consume_ticket</code>, and releases the data only after that transaction is <b>finalized</b>. The contract checks the secret itself and refuses a ticket that was already consumed, so a replay fails even against a restarted or second gateway. A transaction hash, an address or a ticket id alone unlocks nothing.</li>
-  <li><b>Refund of the unused portion</b>: after a MISMATCH or UNREACHABLE verdict, <code>request_refund</code> returns the price of the calls you have not consumed (credits left and reserved tickets). Calls already delivered stay paid.</li>
-</ol>
-<p><small><b>How to request</b> on a listing shows the commands for the ticket flow against a locally running gateway.</small></p>
-
-<h2>Result</h2>
-<pre id="out">Nothing yet.</pre>
-
-<div class="card">
-  <p class="label">On-chain record · live run of 30 Nov 2026 (20 of 20 checks)</p>
-  <p><small>Each line is a FINALIZED studionet transaction; the full list is in the <a href="https://github.com/isnoop4/genlayer-x402-marketplace#readme">README</a>.</small></p>
-  <ul>
-    <li>Seller withdraw inside the dispute window: refused <small><code>0xa64fa0d4c793be4adda20ede56cc8d97f7ebedb22b74ccdbce626e7e102a6705</code></small></li>
-    <li>Reserve 2 calls (credits 3 → 1) <small><code>0x8ebc29d7092eb064b0186262450c0cb486f40eae4a1f4b4d84cceee2d465552c</code></small></li>
-    <li>Ticket consumed, data released <small><code>0xb678672adc7bc5aa2c240b7031dbb57806f2b19690fdce67f1ea11636307662f</code></small></li>
-    <li>Replay of the consumed ticket: refused on-chain <small><code>0x27a71bb7f378cba1d6eb05d39a505b085e9fb9c272a82b3a0e0dfa46bb7fa82c</code></small></li>
-    <li>Listing #4 (wrong source on purpose): verdict MISMATCH <small><code>0x53014da65cab23524ffff6028f5e34e8f02d91f5463198c14085685c7ecdb296</code></small></li>
-    <li>Its seller's withdraw: refused, 0.4 GEN frozen <small><code>0x1bd92889cf3dd742838df6d0d486ad9bce80b1095355aae99aaec094873266d2</code></small></li>
-    <li>Partial refund: 0.3 GEN of 0.4 back, 1 delivered call stays paid <small><code>0x28c7031fb3fadcb8355b1bcac789e50999a6570fa4cdee42631a5c6cd3d94ca8</code></small></li>
-    <li>Listing #1 verdict MATCH: seller withdraws 1 GEN early <small><code>0x5ca47dc76709010c08cd44dc1edf6d2d8856ba3345fd2c39d13b90acde3e7183</code></small></li>
-  </ul>
+<main id="main">
+<div class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">x402 data marketplace · GenLayer studionet</p>
+      <h1>Pay-per-call data, checked by validators before the seller is paid.</h1>
+      <p class="lede">Sellers list a data source. Buyers pay the contract, reserve each call as an on-chain ticket, and get the data only after that ticket is consumed. Validators can check the source, and a bad verdict refunds what you have not used.</p>
+      <div class="cta">
+        <a class="btn" href="#market">Browse listings</a>
+        <a class="btn ghost" href="https://explorer-studio.genlayer.com/address/0x08D144F944fB505830BB68eE408d168e92579A3F" target="_blank" rel="noopener noreferrer">View contract <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></svg></a>
+      </div>
+      <div class="chip">
+        <span class="chip-label">Contract · studionet (chain 61999)</span>
+        <span class="chip-addr" id="contract-address">0x08D144F944fB505830BB68eE408d168e92579A3F</span>
+        <span class="chip-actions">
+          <button type="button" class="ghost" id="copy-contract">Copy</button>
+        </span>
+      </div>
+      <p class="status" id="status" role="status">Showing recorded values…</p>
+      <p class="banner" id="demo-banner" hidden><b>Preview with sample data.</b> The numbers, purchases, tickets and verdicts on this page are examples, not chain state. Open the page without <code>?demo=1</code> for the live read.</p>
+    </div>
+    <aside class="receipt" aria-label="One paid request, step by step">
+      <div class="receipt-head"><h2>One paid request</h2><span class="stamp">Example</span></div>
+      <ol>
+        <li><b class="code-402">402</b><span>GET /data/2 without a ticket: price and how to pay</span></li>
+        <li><b>pay</b><span>buy_credits(2, 3): 0.3 GEN held in escrow</span></li>
+        <li><b>ticket</b><span>reserve_calls(2, sha256(secret)): ticket #1, one call taken from the credits</span></li>
+        <li><b>burn</b><span>consume_ticket(1, secret) by the gateway, FINALIZED</span></li>
+        <li><b class="code-200">200</b><span>Data released. The same ticket again: 401</span></li>
+      </ol>
+    </aside>
+  </div>
 </div>
 
-<p class="foot">Gen402 · one Intelligent Contract, three pricing models, zero middlemen. No facilitator, no API keys: you pay the contract, your payment sits in escrow for the dispute window, you reserve calls on-chain, and the gateway releases data only after the contract has consumed your ticket.</p>
+<section class="alt" id="how" aria-labelledby="how-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">How it works</p>
+      <h2 id="how-h">Four steps, all enforced by the contract</h2>
+    </div>
+    <ol class="steps">
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span><h3>Ask, get a price</h3><p>A request without a ticket gets HTTP 402 with a machine-readable price. Try it on any listing below.</p></li>
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><h3>Pay into escrow</h3><p><code>buy_access</code> or <code>buy_credits</code>. The seller can withdraw after the 24-hour dispute window, or earlier once validators record a MATCH.</p></li>
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6z"/><path d="M14 6v12" stroke-dasharray="2 3"/></svg></span><h3>Reserve a call</h3><p><code>reserve_calls</code> with the hash of a secret you keep. The contract takes the call out of your credits and issues a single-use ticket.</p></li>
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg></span><h3>Consume, then data</h3><p>The gateway calls <code>consume_ticket</code> and releases data only after it is finalized. A tx hash, an address or a ticket id alone unlocks nothing.</p></li>
+    </ol>
+  </div>
+</section>
 
+<section id="market" aria-labelledby="market-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">Marketplace</p>
+      <h2 id="market-h">Listings on the contract</h2>
+      <p>Titles, prices and verdicts are read from the contract when the page loads.</p>
+    </div>
+    <div class="tiles" id="stats" aria-label="Contract totals"></div>
+    <h3 class="sub-head">Listings</h3>
+    <div class="cards" id="listings"></div>
+    <div class="console" id="console">
+      <div class="console-bar"><span>Gateway answer</span><span id="out-label">nothing requested yet</span></div>
+      <pre id="out" tabindex="0" aria-live="polite">Press "Request without ticket" on a listing to see the exact HTTP 402 answer the gateway returns (built here, in your browser). Serving paid data needs the gateway running; "How to request" shows the commands.</pre>
+    </div>
+    <h3 class="sub-head">Three ways to price</h3>
+    <div class="models">
+      <div class="model"><span class="badge">paywall</span><h3>Pay once</h3><p>One payment, permanent access. Each call still needs a ticket, but tickets are free.</p></div>
+      <div class="model"><span class="badge">metered</span><h3>Pay per call</h3><p>Buy credits. One credit is one call, taken on-chain when the ticket is reserved.</p></div>
+      <div class="model"><span class="badge">subscription</span><h3>Bundle of 30</h3><p>One payment for 30 calls, counted down by the contract the same way.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="escrow-sec" aria-labelledby="escrow-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">Escrow and refunds</p>
+      <h2 id="escrow-h">The seller is paid after the dispute window</h2>
+      <p>Every payment is held by the contract. It is released after 24 hours, or earlier on a MATCH verdict. A MISMATCH or UNREACHABLE verdict freezes it, and <code>request_refund</code> returns the price of the calls the buyer has not used. Calls already delivered stay paid.</p>
+    </div>
+    <div class="escrows" id="escrow"></div>
+    <h3 class="sub-head">Latest purchases</h3>
+    <div class="rows" id="purchases"></div>
+  </div>
+</section>
+
+<section id="tickets-sec" aria-labelledby="tickets-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">Call tickets</p>
+      <h2 id="tickets-h">One ticket, one call</h2>
+      <p>A ticket is reserved by the buyer and burned by the gateway. The contract checks the secret itself and refuses a ticket that was already consumed, so a replay fails even against a second gateway.</p>
+    </div>
+    <h3 class="sub-head">Latest tickets</h3>
+    <div class="rows" id="tickets"></div>
+  </div>
+</section>
+
+<section class="alt" id="activity-sec" aria-labelledby="activity-h">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="eyebrow">Recorded on studionet</p>
+      <h2 id="activity-h">On-chain activity</h2>
+      <p>Deploy, seeding and the live check, each with its transaction. Refusals are part of the check: the contract is expected to reject them.</p>
+    </div>
+    <div class="two-col">
+      <div>
+        <h3 class="sub-head">Transactions</h3>
+        <div id="activity"></div>
+      </div>
+      <div>
+        <h3 class="sub-head">Live checks <span id="checks-note"></span></h3>
+        <div id="checks"></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap foot-grid">
+    <div>
+      <p class="foot-brand">Gen402</p>
+      <p>One Intelligent Contract, three pricing models, no middleman. You pay the contract, the payment sits in escrow for the dispute window, you reserve calls on-chain, and the gateway releases data only after the contract has consumed your ticket.</p>
+    </div>
+    <div>
+      <h3>Network</h3>
+      <ul>
+        <li>GenLayer studionet</li>
+        <li>Chain 61999</li>
+        <li>Dispute window 24 hours</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Contract</h3>
+      <ul>
+        <li><a class="mono" href="https://explorer-studio.genlayer.com/address/0x08D144F944fB505830BB68eE408d168e92579A3F" target="_blank" rel="noopener noreferrer">0x08D144F944fB505830BB68eE408d168e92579A3F</a></li>
+        <li>Deploy tx <a class="mono" href="https://explorer-studio.genlayer.com/tx/0x8d5efa3c67c754fd5598b3801e32b08e12e505084eb13821b035dc67cb1452d3" target="_blank" rel="noopener noreferrer">0x8d5efa3c…1452d3</a> (FINALIZED)</li>
+        <li>First contract <span class="mono">0x3B0850…55B4</span>: superseded, left untouched</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Source</h3>
+      <ul>
+        <li><a href="https://github.com/isnoop4/genlayer-x402-marketplace" target="_blank" rel="noopener noreferrer">GitHub repository</a></li>
+        <li><a href="https://github.com/isnoop4/genlayer-x402-marketplace#readme" target="_blank" rel="noopener noreferrer">README and live-check results</a></li>
+        <li><a href="https://github.com/isnoop4/genlayer-x402-marketplace/blob/main/contracts/marketplace.py" target="_blank" rel="noopener noreferrer">Contract source</a></li>
+      </ul>
+    </div>
+  <div class="wrap foot-powered">
+    <a href="https://www.genlayer.com" target="_blank" rel="noopener noreferrer">Powered by <strong>GenLayer</strong></a>
+  </div>
+</footer>
+
+<noscript><p class="wrap">This page reads the contract with JavaScript. The contract is <a href="https://explorer-studio.genlayer.com/address/0x08D144F944fB505830BB68eE408d168e92579A3F">0x08D144F944fB505830BB68eE408d168e92579A3F</a>.</p></noscript>
 <script src="render.js"></script>
-<script>
-const CONTRACT = "0x08D144F944fB505830BB68eE408d168e92579A3F";
-// Recorded from the live deployment; replaced by a live read when it succeeds.
-const RECORDED = [
-  { id: 1, title: "BTC Price Snapshot", description: "Live Bitcoin price in USD from the CoinGecko public API (simple price endpoint). Returns the current BTC/USD price as JSON.", data_url: "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd", model: 0, price_wei: "1000000000000000000" },
-  { id: 2, title: "Jakarta Weather Now", description: "Current weather in Jakarta, Indonesia from the Open-Meteo public API: temperature, humidity, weather code and wind speed.", data_url: "https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.8&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m", model: 1, price_wei: "100000000000000000", verdict: null },
-  { id: 3, title: "Top Crypto Market Brief", description: "Top-2 crypto market-cap brief (Bitcoin and Ethereum) from the CoinGecko public markets API: current price, market cap and 24h change.", data_url: "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum&order=market_cap_desc&per_page=2&page=1", model: 2, price_wei: "2000000000000000000", verdict: null }
-];
-let LISTINGS = RECORDED;
-const R = window.Gen402Render;
-const out = document.getElementById('out');
-const MODEL = ["paywall", "metered", "subscription"];
-function x402Body(l) {
-  return {
-    x402Version: 1,
-    error: "Payment Required",
-    accepts: [{
-      scheme: "exact",
-      network: "eip155:61999",
-      asset: "GEN",
-      amount: String(l.price_wei),
-      payTo: CONTRACT,
-      description: String(l.title) + " — " + R.priceText(l),
-      mimeType: "application/json",
-      maxTimeoutSeconds: 300,
-      extra: {
-        contract: CONTRACT,
-        listingId: l.id,
-        model: MODEL[l.model] || "unknown",
-        howToPay: "Call buy_access(listingId) for paywall/subscription or buy_credits(listingId, credits) for metered, with value = price, and wait for finalization. The payment is held in escrow for the dispute window.",
-        howToReserve: "Make a random 32-byte secret, call reserve_calls(listingId, sha256(secret) as 64 hex) from the buyer account (several commitments, comma-separated, reserve several calls), and wait for finalization. The call returns the ticket ids.",
-        howToRequest: "GET /data/<listingId> with X-Ticket: <ticket id> and X-Ticket-Secret: 0x<secret>. One ticket is one call. A transaction hash, an address or a ticket id alone is not accepted as proof."
-      }
-    }]
-  };
-}
-function reqNoTicket(id) {
-  const l = LISTINGS.find(x => Number(x.id) === id);
-  out.textContent = 'GET /data/' + id + ' (no ticket) — HTTP 402, as the gateway returns it\n' + JSON.stringify(x402Body(l), null, 2);
-}
-function howToRequest(id) {
-  out.textContent = 'This static page cannot serve paid data — that needs the gateway.\n\n'
-    + '1. Run the gateway (GATEWAY_PRIVATE_KEY = the account registered with set_gateway):\n'
-    + '   CONTRACT_ADDRESS=' + CONTRACT + ' GATEWAY_PRIVATE_KEY=0x… node gateway/server.js\n\n'
-    + '2. Make a secret and its commitment:\n'
-    + '   node gateway/client.mjs new-secret\n\n'
-    + '3. Reserve a call for listing #' + id + ' from the buyer account (after paying):\n'
-    + '   CONTRACT=' + CONTRACT + ' PRIVATE_KEY=0x… node deploy/interact.mjs reserve ' + id + ' <commitment>\n\n'
-    + '4. Request with the ticket id printed in step 3:\n'
-    + '   TICKET_SECRET=0x… node gateway/client.mjs http://localhost:8787 ' + id + ' <ticket id>\n\n'
-    + 'The gateway consumes the ticket on-chain and answers after that is finalized.\n'
-    + 'The same ticket again returns 401. A tx hash and an address alone return 402.';
-}
-function draw() {
-  R.renderListings(document, document.getElementById('listings'), LISTINGS, [
-    { label: 'Request without ticket', onClick: reqNoTicket },
-    { label: 'How to request', onClick: howToRequest },
-  ]);
-}
-draw();
-window.__gen402 = { CONTRACT, setListings(list) { LISTINGS = list; draw(); } };
-</script>
-<script type="module">
-// Read-only live read from studionet (throwaway in-memory account, no wallet).
-const live = document.getElementById('live');
-try {
-  const { createClient, createAccount, generatePrivateKey } = await import("https://esm.sh/genlayer-js@2.2.0");
-  const { studionet } = await import("https://esm.sh/genlayer-js@2.2.0/chains");
-  const client = createClient({ chain: studionet, account: createAccount(generatePrivateKey()) });
-  const address = window.__gen402.CONTRACT;
-  const read = (functionName, args = []) => client.readContract({ address, functionName, args });
-  const listings = JSON.parse(await read("list_listings"));
-  if (!Array.isArray(listings) || listings.length === 0) throw new Error("no listings returned");
-  for (const l of listings) {
-    try {
-      const v = await read("get_verdict", [l.id]);
-      l.verdict = v ? JSON.parse(v) : null;
-    } catch { l.verdict = null; }
-  }
-  window.__gen402.setListings(listings);
-  live.textContent = "Live from studionet · " + listings.length + " listings · read " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
-} catch (e) {
-  live.textContent = "Live read failed (" + String(e && e.message ? e.message : e).slice(0, 120) + ") — showing recorded values.";
-}
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

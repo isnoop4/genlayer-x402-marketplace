@@ -303,6 +303,9 @@ gateway/client.mjs         make a secret; ticket request from a terminal
 frontend/index.html        gateway page; frontend/app.js its script
 docs/index.html            static Pages demo (live read, recorded fallback)
 docs/render.js             the only code that renders untrusted text
+docs/app.js                page logic: live read from the contract, recorded fallback
+docs/recorded.json         timeline, checks and fallback listings (built by tools/build-recorded.mjs)
+tools/build-recorded.mjs   regenerates docs/recorded.json from deployment.json and live-check-results.json
 tests/test_marketplace.py  21 direct-mode contract tests (gltest)
 tests/gateway.test.mjs     ticket ownership, replay, failed + concurrent consumption
 tests/server.test.mjs      HTTP-level checks against the real server

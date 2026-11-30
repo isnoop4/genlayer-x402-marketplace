@@ -267,8 +267,8 @@
   <div class="wrap hero-grid">
     <div>
       <p class="eyebrow">x402 data marketplace · GenLayer studionet</p>
-      <h1>Pay-per-call data, checked by validators before the seller is paid.</h1>
-      <p class="lede">Sellers list a data source. Buyers pay the contract, reserve each call as an on-chain ticket, and get the data only after that ticket is consumed. Validators can check the source, and a bad verdict refunds what you have not used.</p>
+      <h1>Pay-per-call data, verified by validators before the seller is paid.</h1>
+      <p class="lede">Sellers list a data source. Buyers pay into escrow, reserve each call as an on-chain ticket, and receive data only once that ticket has been consumed. Validators can verify the source at any time, and a failed verdict refunds every unused call.</p>
       <div class="cta">
         <a class="btn" href="#market">Browse listings</a>
         <a class="btn ghost" href="https://explorer-studio.genlayer.com/address/0x08D144F944fB505830BB68eE408d168e92579A3F" target="_blank" rel="noopener noreferrer">View contract <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></svg></a>
@@ -280,17 +280,17 @@
           <button type="button" class="ghost" id="copy-contract">Copy</button>
         </span>
       </div>
-      <p class="status" id="status" role="status">Showing recorded values…</p>
+      <p class="status" id="status" role="status">Loading recorded values…</p>
       <p class="banner" id="demo-banner" hidden><b>Preview with sample data.</b> The numbers, purchases, tickets and verdicts on this page are examples, not chain state. Open the page without <code>?demo=1</code> for the live read.</p>
     </div>
     <aside class="receipt" aria-label="One paid request, step by step">
       <div class="receipt-head"><h2>One paid request</h2><span class="stamp">Example</span></div>
       <ol>
-        <li><b class="code-402">402</b><span>GET /data/2 without a ticket: price and how to pay</span></li>
-        <li><b>pay</b><span>buy_credits(2, 3): 0.3 GEN held in escrow</span></li>
-        <li><b>ticket</b><span>reserve_calls(2, sha256(secret)): ticket #1, one call taken from the credits</span></li>
-        <li><b>burn</b><span>consume_ticket(1, secret) by the gateway, FINALIZED</span></li>
-        <li><b class="code-200">200</b><span>Data released. The same ticket again: 401</span></li>
+        <li><b class="code-402">402</b><span>GET /data/2 without a ticket returns the price and payment instructions</span></li>
+        <li><b>pay</b><span>buy_credits(2, 3) places 0.3 GEN in escrow</span></li>
+        <li><b>ticket</b><span>reserve_calls(2, sha256(secret)) issues ticket #1 and deducts one credit</span></li>
+        <li><b>consume</b><span>The gateway calls consume_ticket(1, secret) and waits for FINALIZED</span></li>
+        <li><b class="code-200">200</b><span>Data is released. Reusing the ticket returns 401</span></li>
       </ol>
     </aside>
   </div>
@@ -300,13 +300,13 @@
   <div class="wrap">
     <div class="sec-head">
       <p class="eyebrow">How it works</p>
-      <h2 id="how-h">Four steps, all enforced by the contract</h2>
+      <h2 id="how-h">Four steps, each enforced by the contract</h2>
     </div>
     <ol class="steps">
-      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span><h3>Ask, get a price</h3><p>A request without a ticket gets HTTP 402 with a machine-readable price. Try it on any listing below.</p></li>
-      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><h3>Pay into escrow</h3><p><code>buy_access</code> or <code>buy_credits</code>. The seller can withdraw after the 24-hour dispute window, or earlier once validators record a MATCH.</p></li>
-      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6z"/><path d="M14 6v12" stroke-dasharray="2 3"/></svg></span><h3>Reserve a call</h3><p><code>reserve_calls</code> with the hash of a secret you keep. The contract takes the call out of your credits and issues a single-use ticket.</p></li>
-      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg></span><h3>Consume, then data</h3><p>The gateway calls <code>consume_ticket</code> and releases data only after it is finalized. A tx hash, an address or a ticket id alone unlocks nothing.</p></li>
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span><h3>Request a price</h3><p>A request without a ticket returns HTTP 402 with a machine-readable price. Try it on any listing below.</p></li>
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><h3>Pay into escrow</h3><p>Call <code>buy_access</code> or <code>buy_credits</code>. The seller can withdraw after the 24-hour dispute window, or sooner once validators record a MATCH verdict.</p></li>
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6z"/><path d="M14 6v12" stroke-dasharray="2 3"/></svg></span><h3>Reserve a call</h3><p>Call <code>reserve_calls</code> with the hash of a secret only you hold. The contract deducts the call from your balance and issues a single-use ticket.</p></li>
+      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg></span><h3>Consume, then deliver</h3><p>The gateway calls <code>consume_ticket</code> and releases data only after the transaction is finalized. A transaction hash, an address or a ticket ID alone unlocks nothing.</p></li>
     </ol>
   </div>
 </section>
@@ -315,21 +315,21 @@
   <div class="wrap">
     <div class="sec-head">
       <p class="eyebrow">Marketplace</p>
-      <h2 id="market-h">Listings on the contract</h2>
-      <p>Titles, prices and verdicts are read from the contract when the page loads.</p>
+      <h2 id="market-h">Live listings</h2>
+      <p>Titles, prices and verdicts are read directly from the contract each time this page loads.</p>
     </div>
     <div class="tiles" id="stats" aria-label="Contract totals"></div>
     <h3 class="sub-head">Listings</h3>
     <div class="cards" id="listings"></div>
     <div class="console" id="console">
-      <div class="console-bar"><span>Gateway answer</span><span id="out-label">nothing requested yet</span></div>
-      <pre id="out" tabindex="0" aria-live="polite">Press "Request without ticket" on a listing to see the exact HTTP 402 answer the gateway returns (built here, in your browser). Serving paid data needs the gateway running; "How to request" shows the commands.</pre>
+      <div class="console-bar"><span>Gateway response</span><span id="out-label">nothing requested yet</span></div>
+      <pre id="out" tabindex="0" aria-live="polite">Select "Request without ticket" on any listing to see the exact HTTP 402 response the gateway returns (generated here, in your browser). Paid data is served by a running gateway; "How to request" lists the commands.</pre>
     </div>
-    <h3 class="sub-head">Three ways to price</h3>
+    <h3 class="sub-head">Pricing models</h3>
     <div class="models">
-      <div class="model"><span class="badge">paywall</span><h3>Pay once</h3><p>One payment, permanent access. Each call still needs a ticket, but tickets are free.</p></div>
-      <div class="model"><span class="badge">metered</span><h3>Pay per call</h3><p>Buy credits. One credit is one call, taken on-chain when the ticket is reserved.</p></div>
-      <div class="model"><span class="badge">subscription</span><h3>Bundle of 30</h3><p>One payment for 30 calls, counted down by the contract the same way.</p></div>
+      <div class="model"><span class="badge">paywall</span><h3>Pay once</h3><p>A single payment for permanent access. Each call still requires a ticket, issued at no extra cost.</p></div>
+      <div class="model"><span class="badge">metered</span><h3>Pay per call</h3><p>Buy credits in advance. One credit covers one call and is deducted on-chain when the ticket is reserved.</p></div>
+      <div class="model"><span class="badge">subscription</span><h3>Bundle of 30</h3><p>A single payment for 30 calls, counted down by the contract in the same way.</p></div>
     </div>
   </div>
 </section>
@@ -338,8 +338,8 @@
   <div class="wrap">
     <div class="sec-head">
       <p class="eyebrow">Escrow and refunds</p>
-      <h2 id="escrow-h">The seller is paid after the dispute window</h2>
-      <p>Every payment is held by the contract. It is released after 24 hours, or earlier on a MATCH verdict. A MISMATCH or UNREACHABLE verdict freezes it, and <code>request_refund</code> returns the price of the calls the buyer has not used. Calls already delivered stay paid.</p>
+      <h2 id="escrow-h">Sellers are paid after the dispute window</h2>
+      <p>Every payment is held by the contract. It is released after 24 hours, or sooner on a MATCH verdict. A MISMATCH or UNREACHABLE verdict freezes the payment, and <code>request_refund</code> returns the price of every unused call. Calls already delivered remain paid.</p>
     </div>
     <div class="escrows" id="escrow"></div>
     <h3 class="sub-head">Latest purchases</h3>
@@ -352,7 +352,7 @@
     <div class="sec-head">
       <p class="eyebrow">Call tickets</p>
       <h2 id="tickets-h">One ticket, one call</h2>
-      <p>A ticket is reserved by the buyer and burned by the gateway. The contract checks the secret itself and refuses a ticket that was already consumed, so a replay fails even against a second gateway.</p>
+      <p>The buyer reserves a ticket and the gateway consumes it. The contract verifies the secret itself and rejects any ticket that has already been consumed, so a replay fails even through a different gateway.</p>
     </div>
     <h3 class="sub-head">Latest tickets</h3>
     <div class="rows" id="tickets"></div>
@@ -364,7 +364,7 @@
     <div class="sec-head">
       <p class="eyebrow">Recorded on studionet</p>
       <h2 id="activity-h">On-chain activity</h2>
-      <p>Deploy, seeding and the live check, each with its transaction. Refusals are part of the check: the contract is expected to reject them.</p>
+      <p>Deployment, seeding and the live check, each linked to its transaction. Refused transactions are intentional: they show the contract rejecting invalid requests.</p>
     </div>
     <div class="two-col">
       <div>
@@ -372,7 +372,7 @@
         <div id="activity"></div>
       </div>
       <div>
-        <h3 class="sub-head">Live checks <span id="checks-note"></span></h3>
+        <h3 class="sub-head">Verification checks <span id="checks-note"></span></h3>
         <div id="checks"></div>
       </div>
     </div>
@@ -384,7 +384,7 @@
   <div class="wrap foot-grid">
     <div>
       <p class="foot-brand">Gen402</p>
-      <p>One Intelligent Contract, three pricing models, no middleman. You pay the contract, the payment sits in escrow for the dispute window, you reserve calls on-chain, and the gateway releases data only after the contract has consumed your ticket.</p>
+      <p>One Intelligent Contract, three pricing models, no middleman. Payments are held in escrow for the dispute window, calls are reserved on-chain, and the gateway releases data only after the contract has consumed the ticket.</p>
     </div>
     <div>
       <h3>Network</h3>
@@ -399,7 +399,7 @@
       <ul>
         <li><a class="mono" href="https://explorer-studio.genlayer.com/address/0x08D144F944fB505830BB68eE408d168e92579A3F" target="_blank" rel="noopener noreferrer">0x08D144F944fB505830BB68eE408d168e92579A3F</a></li>
         <li>Deploy tx <a class="mono" href="https://explorer-studio.genlayer.com/tx/0x8d5efa3c67c754fd5598b3801e32b08e12e505084eb13821b035dc67cb1452d3" target="_blank" rel="noopener noreferrer">0x8d5efa3c…1452d3</a> (FINALIZED)</li>
-        <li>First contract <span class="mono">0x3B0850…55B4</span>: superseded, left untouched</li>
+        <li>Previous contract <span class="mono">0x3B0850…55B4</span> (superseded)</li>
       </ul>
     </div>
     <div>
@@ -410,6 +410,7 @@
         <li><a href="https://github.com/isnoop4/genlayer-x402-marketplace/blob/main/contracts/marketplace.py" target="_blank" rel="noopener noreferrer">Contract source</a></li>
       </ul>
     </div>
+  </div>
   <div class="wrap foot-powered">
     <a href="https://www.genlayer.com" target="_blank" rel="noopener noreferrer">Powered by <strong>GenLayer</strong></a>
   </div>

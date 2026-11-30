@@ -68,7 +68,7 @@ function howToRequest(id) {
     + "The same ticket again returns 401. A tx hash and an address alone return 402.");
 }
 function drawListings() {
-  if (!LISTINGS.length) return R.renderState(document, $("listings"), "empty", "No listing yet.");
+  if (!LISTINGS.length) return R.renderState(document, $("listings"), "empty", "No listings yet.");
   R.renderListings(document, $("listings"), LISTINGS, [
     { label: "Request without ticket", onClick: reqNoTicket },
     { label: "How to request", onClick: howToRequest },
@@ -90,11 +90,11 @@ function apply(data) {
   LISTINGS = (data.listings || []).map((l) => ({ ...l, verdict: (data.verdicts || {})[String(l.id)] || null }));
   drawListings();
   R.renderStats(document, $("stats"), [
-    { label: "Listings", value: String(cfg.listings ?? LISTINGS.length), hint: "three pricing models" },
-    { label: "Purchases", value: String(cfg.purchases ?? "—"), hint: "each held in escrow" },
-    { label: "Call tickets", value: String(cfg.tickets ?? "—"), hint: "reserved on-chain" },
-    { label: "Held by the contract", value: R.genText(data.contract_balance), hint: "escrow + unclaimed" },
-    { label: "Dispute window", value: R.durationText(cfg.dispute_window_seconds), hint: "before a seller can withdraw" },
+    { label: "Listings", value: String(cfg.listings ?? LISTINGS.length), hint: "across three pricing models" },
+    { label: "Purchases", value: String(cfg.purchases ?? "—"), hint: "recorded on-chain" },
+    { label: "Call tickets", value: String(cfg.tickets ?? "—"), hint: "issued to date" },
+    { label: "Held by the contract", value: R.genText(data.contract_balance), hint: "escrow and unclaimed balances" },
+    { label: "Dispute window", value: R.durationText(cfg.dispute_window_seconds), hint: "before sellers can withdraw" },
   ]);
   R.renderEscrow(document, $("escrow"), data.escrow);
   R.renderPurchases(document, $("purchases"), latest(data.purchases, MAX_PURCHASES), titles());
@@ -211,8 +211,8 @@ if (DEMO) {
       + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC");
   } catch (e) {
     const why = String(e && e.message ? e.message : e).split("\n")[0].slice(0, 120);
-    setStatus("fail", "Live read failed (" + why + ") — showing the listings recorded at deploy. Reload to try again.");
+    setStatus("fail", "Live read unavailable (" + why + "). Showing the listings recorded at deployment. Reload to try again.");
     if (!LISTINGS.length) R.renderState(document, $("listings"), "error", "Could not read the listings. Reload to try again.");
-    sectionsUnavailable("Could not read this from studionet. Reload to try again.");
+    sectionsUnavailable("This section could not be read from studionet. Reload to try again.");
   }
 }

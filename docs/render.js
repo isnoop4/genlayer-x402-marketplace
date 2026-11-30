@@ -147,7 +147,7 @@
     var chain = Number(info && info.chainId);
     container.appendChild(doc.createTextNode(" · chain " + (Number.isInteger(chain) ? chain : "?")
       + (info && info.demoMode ? " · demo mode" : "")
-      + (info && info.meteredEnabled === false && !info.demoMode ? " · metered/subscription refused (gateway has no key)" : "")));
+      + (info && (info.ticketsEnabled === false || info.meteredEnabled === false) && !info.demoMode ? " · data requests refused (gateway has no key)" : "")));
   }
 
   root.Gen402Render = {

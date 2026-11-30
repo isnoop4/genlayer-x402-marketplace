@@ -1,27 +1,31 @@
 // Gen402 gateway core — the access decision, with every outside dependency
 // injected so it can be tested without a network (see tests/gateway.test.mjs).
 //
-// What a paid request has to prove, in order:
-//   1. Control of the buyer account: a wallet signature (EIP-191
-//      personal_sign) over a challenge this gateway issued. The challenge is
-//      single-use, expires after a short time, and is bound to one buyer, one
-//      listing, this gateway, this contract and this chain. A transaction
-//      hash and an address are public, so they prove nothing and are ignored.
-//   2. On-chain access for that buyer (has_access on the contract).
-//   3. For metered / subscription listings: one credit consumed on-chain by
-//      use_call(), FINALIZED with a successful execution result, BEFORE any
-//      data is released. No gateway key, a failed, reverted or unfinalized
+// Milestone 1: the gateway keeps NO proof state of its own. What unlocks a
+// paid request is a call ticket in the contract:
+//
+//   1. The buyer reserves calls on-chain, from the buyer account:
+//      reserve_calls(listing, sha256(secret)). The contract takes the calls
+//      out of the buyer's credits and creates one single-use ticket per
+//      commitment. Only the buyer knows the 32-byte secret.
+//   2. The request carries X-Ticket (the ticket id) and X-Ticket-Secret.
+//      The gateway reads the ticket from FINALIZED contract state and
+//      checks: it exists, it is for this listing, it is OPEN, no refund
+//      voided it, and sha256(secret) equals the stored commitment.
+//   3. The gateway calls consume_ticket(ticket, secret). The contract checks
+//      the secret again and refuses a ticket that is not OPEN. Data is
+//      released only after that transaction is FINALIZED with a successful
+//      result. No gateway key, a failed, reverted or unfinalized
 //      consumption: no data.
-// Requests for the same (buyer, listing) run one at a time, so the second of
-// two simultaneous requests is judged on the state the first one left.
+//
+// A ticket id, a transaction hash and an address are public and unlock
+// nothing. Replay is refused by the contract, not by gateway memory, so it
+// holds across gateway restarts and across several gateway instances.
+// Requests for the same ticket run one at a time inside one gateway.
+import { createHash } from "node:crypto";
 
-export const DEFAULT_CHALLENGE_TTL_MS = 120_000;
-export const DEFAULT_MAX_CHALLENGES = 5_000;
-export const DEFAULT_MAX_CHALLENGES_PER_BUYER = 8;
-
-const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
-const NONCE_RE = /^0x[0-9a-f]{64}$/;
-const SIGNATURE_RE = /^0x[0-9a-fA-F]{130}$/;
+const TICKET_RE = /^[1-9][0-9]{0,17}$/;
+const SECRET_RE = /^(0x)?[0-9a-fA-F]{64}$/;
 const TX_HASH_RE = /^0x[0-9a-fA-F]{64}$/;
 
 // Reasons can carry upstream / RPC error text. Make them safe to put in an
@@ -31,24 +35,10 @@ export function headerSafe(value, max = 300) {
     .replace(/[^\x20-\x7e]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
-export function isAddress(value) {
-  return typeof value === "string" && ADDRESS_RE.test(value);
-}
-
-// The exact text the buyer's wallet signs. Every field that scopes the proof
-// is in the signed text, so a signature cannot be moved to another listing,
-// buyer, gateway, contract or chain.
-export function buildChallengeMessage({ gatewayId, contract, chainId, listingId, buyer, nonce, expiresAt }) {
-  return [
-    "Gen402 data request",
-    `Gateway: ${gatewayId}`,
-    `Contract: ${contract}`,
-    `Chain: eip155:${chainId}`,
-    `Listing: ${listingId}`,
-    `Buyer: ${String(buyer).toLowerCase()}`,
-    `Nonce: ${nonce}`,
-    `Expires: ${new Date(expiresAt).toISOString()}`,
-  ].join("\n");
+// sha256 over the 32 raw secret bytes, lower-case hex: the ticket commitment.
+export function commitmentOf(secretHex) {
+  const clean = String(secretHex).replace(/^0x/i, "").toLowerCase();
+  return createHash("sha256").update(Buffer.from(clean, "hex")).digest("hex");
 }
 
 // Refuse upstream URLs that are not plain public http(s). A seller chooses
@@ -93,9 +83,11 @@ export function x402Body({ listing, contract, chainId, gatewayId }) {
           model: listing.model_name || ["paywall", "metered", "subscription"][listing.model],
           gateway: gatewayId,
           howToPay:
-            "Call buy_access(listingId) for paywall/subscription or buy_credits(listingId, credits) for metered, with value = price, and wait for finalization.",
-          howToProve:
-            "GET /challenge/<listingId>?buyer=<your address>, sign the returned message with that account (personal_sign), then retry GET /data/<listingId> with X-Buyer, X-Nonce and X-Signature. Each challenge works once and expires. A transaction hash is not accepted as proof.",
+            "Call buy_access(listingId) for paywall/subscription or buy_credits(listingId, credits) for metered, with value = price, and wait for finalization. The payment is held in escrow for the dispute window.",
+          howToReserve:
+            "Make a random 32-byte secret, call reserve_calls(listingId, sha256(secret) as 64 hex) from the buyer account (several commitments, comma-separated, reserve several calls), and wait for finalization. The call returns the ticket ids.",
+          howToRequest:
+            "GET /data/<listingId> with X-Ticket: <ticket id> and X-Ticket-Secret: 0x<secret>. One ticket is one call. A transaction hash, an address or a ticket id alone is not accepted as proof.",
         },
       },
     ],
@@ -107,26 +99,15 @@ export function createGateway(deps) {
     contractAddress,
     chainId,
     gatewayId,
-    chain, // { hasAccess(buyer, id), canConsume(), consumeCall(id, buyer) }
+    // { getTicket(id) -> ticket | null   (FINALIZED state),
+    //   canConsume() -> bool,
+    //   consumeTicket(id, secretHex) -> { finalized, success, hash, callsLeft, rejected, reason } }
+    chain,
     fetchUpstream, // (url) => { ok, status, body }
-    recoverSigner, // ({ message, signature }) => address
-    randomNonce, // () => "0x" + 64 hex
-    now = () => Date.now(),
-    ttlMs = DEFAULT_CHALLENGE_TTL_MS,
-    maxChallenges = DEFAULT_MAX_CHALLENGES,
-    maxChallengesPerBuyer = DEFAULT_MAX_CHALLENGES_PER_BUYER,
     demoMode = false,
   } = deps;
 
-  const challenges = new Map(); // nonce -> { buyer, listingId, message, expiresAt, used }
-  const locks = new Map(); // "<buyer>:<listing>" -> tail promise
-
-  function prune() {
-    const t = now();
-    for (const [nonce, c] of challenges) {
-      if (c.expiresAt <= t) challenges.delete(nonce);
-    }
-  }
+  const locks = new Map(); // "<ticket id>" -> tail promise
 
   function payRequired(listing, reason) {
     return {
@@ -140,35 +121,7 @@ export function createGateway(deps) {
     headers: { "X-Gen402-Reason": headerSafe(reason) },
     body: { error: headerSafe(reason) },
   });
-
-  function issueChallenge({ listing, buyer }) {
-    if (!isAddress(buyer)) return refuse(400, "buyer must be a 0x address (query ?buyer=0x...)");
-    prune();
-    const key = buyer.toLowerCase();
-    let open = 0;
-    for (const c of challenges.values()) if (c.buyer === key && !c.used) open += 1;
-    if (open >= maxChallengesPerBuyer) return refuse(429, "too many open challenges for this buyer; use one or wait for them to expire");
-    if (challenges.size >= maxChallenges) return refuse(429, "too many open challenges; try again shortly");
-    const nonce = randomNonce();
-    const expiresAt = now() + ttlMs;
-    const message = buildChallengeMessage({
-      gatewayId, contract: contractAddress, chainId, listingId: listing.id, buyer: key, nonce, expiresAt,
-    });
-    challenges.set(nonce, { buyer: key, listingId: listing.id, message, expiresAt, used: false });
-    return {
-      status: 200,
-      headers: { "Cache-Control": "no-store" },
-      body: {
-        listingId: listing.id,
-        buyer: key,
-        nonce,
-        expiresAt: new Date(expiresAt).toISOString(),
-        message,
-        sign: "personal_sign (EIP-191) over `message` with the buyer account",
-        then: `GET /data/${listing.id} with headers X-Buyer, X-Nonce, X-Signature`,
-      },
-    };
-  }
+  const short = (e) => String(e && e.message ? e.message : e).slice(0, 200);
 
   // Run fn after every earlier request for the same key has finished.
   function withLock(key, fn) {
@@ -180,123 +133,103 @@ export function createGateway(deps) {
     return run;
   }
 
-  async function proveBuyer(listing, headers) {
-    const buyer = headers["x-buyer"];
-    const nonce = headers["x-nonce"];
-    const signature = headers["x-signature"];
-    if (!nonce && !signature) {
-      const tx = headers["x-payment"];
-      if (tx || buyer) {
-        return {
-          fail: payRequired(listing,
-            (tx && TX_HASH_RE.test(String(tx)) ? "a transaction hash and an address are public and are not accepted as proof; " : "")
-            + "request a challenge and sign it with the buyer account"),
-        };
-      }
-      return { fail: payRequired(listing, "no proof presented") };
-    }
-    if (!isAddress(buyer)) return { fail: refuse(401, "X-Buyer must be a 0x address") };
-    if (typeof nonce !== "string" || !NONCE_RE.test(nonce)) return { fail: refuse(401, "X-Nonce is missing or malformed") };
-    if (typeof signature !== "string" || !SIGNATURE_RE.test(signature)) return { fail: refuse(401, "X-Signature is missing or malformed") };
-
-    const c = challenges.get(nonce);
-    if (!c) return { fail: refuse(401, "unknown challenge: this gateway did not issue that nonce, or it has expired") };
-    if (c.used) return { fail: refuse(401, "challenge already used (replay rejected); request a new one") };
-    if (c.expiresAt <= now()) {
-      challenges.delete(nonce);
-      return { fail: refuse(401, "challenge expired; request a new one") };
-    }
-    const key = buyer.toLowerCase();
-    if (c.buyer !== key) return { fail: refuse(401, "challenge was issued for a different buyer") };
-    if (c.listingId !== listing.id) return { fail: refuse(401, "challenge was issued for a different listing") };
-
-    let signer;
+  async function serve(listing, ticketId, secretHex) {
+    // 1. The ticket, from finalized contract state. Read inside the lock, so
+    //    a second request for the same ticket sees what the first one left.
+    let ticket;
     try {
-      signer = await recoverSigner({ message: c.message, signature });
-    } catch {
-      return { fail: refuse(401, "signature could not be verified") };
-    }
-    if (String(signer).toLowerCase() !== key) {
-      // The nonce is NOT burned here: a wrong signature must not let a third
-      // party cancel the real buyer's challenge.
-      return { fail: refuse(401, "signature is not from the buyer account") };
-    }
-    // Re-check after the await, then burn the nonce in the same tick, so two
-    // simultaneous presentations of one valid proof cannot both pass.
-    if (c.used) return { fail: refuse(401, "challenge already used (replay rejected); request a new one") };
-    c.used = true;
-    return { buyer: key };
-  }
-
-  async function serve(listing, buyer) {
-    let hasAccess;
-    try {
-      hasAccess = demoMode ? true : await chain.hasAccess(buyer, listing.id);
+      ticket = await chain.getTicket(ticketId);
     } catch (e) {
-      return refuse(502, `contract read failed: ${String(e && e.message ? e.message : e).slice(0, 200)}`);
+      return refuse(502, `contract read failed: ${short(e)}`);
     }
-    if (!hasAccess) {
-      return payRequired(listing, "no on-chain access for this buyer: nothing bought, refunded, or no calls left");
+    if (!ticket) {
+      return refuse(401, "unknown ticket: no finalized reservation with that id; reserve_calls must be FINALIZED first");
     }
-
-    const metered = !demoMode && Number(listing.model) !== 0;
-    if (metered && !chain.canConsume()) {
-      return refuse(503, "this gateway has no key to record credit consumption, so metered and subscription data cannot be released");
+    if (Number(ticket.listing_id) !== Number(listing.id)) {
+      return refuse(401, "ticket was reserved for a different listing");
+    }
+    if (ticket.state === "CONSUMED") {
+      return refuse(401, "ticket already consumed (replay rejected); reserve a new call");
+    }
+    if (ticket.state !== "OPEN") {
+      return refuse(401, `ticket is ${headerSafe(ticket.state, 20)}, not open`);
+    }
+    if (ticket.usable !== true) {
+      return payRequired(listing, "ticket was voided by a refund; nothing is reserved for it any more");
+    }
+    // 2. Proof of buyer control: the secret behind the commitment that the
+    //    buyer account put on-chain. The ticket id alone is public.
+    if (commitmentOf(secretHex) !== String(ticket.commit).toLowerCase()) {
+      return refuse(401, "wrong ticket secret: this request does not come from the buyer who reserved the ticket");
+    }
+    if (!chain.canConsume()) {
+      return refuse(503, "this gateway has no key to consume tickets on-chain, so no data can be released");
     }
     if (!isPublicHttpUrl(listing.data_url)) {
-      return refuse(502, "listing source is not a public http(s) URL; nothing fetched, no credit consumed");
+      return refuse(502, "listing source is not a public http(s) URL; nothing fetched, ticket not consumed");
     }
 
-    // Fetch first and HOLD the body: a dead upstream must not cost a credit.
+    // 3. Fetch first and HOLD the body: a dead upstream must not cost a call.
     let upstream;
     try {
       upstream = await fetchUpstream(listing.data_url);
     } catch (e) {
-      return refuse(502, `upstream fetch failed: ${String(e && e.message ? e.message : e).slice(0, 200)}; no credit consumed`);
+      return refuse(502, `upstream fetch failed: ${short(e)}; ticket not consumed`);
     }
     if (!upstream || !upstream.ok) {
-      return refuse(502, `upstream returned ${upstream ? upstream.status : "nothing"}; no credit consumed`);
+      return refuse(502, `upstream returned ${upstream ? upstream.status : "nothing"}; ticket not consumed`);
     }
 
-    const headers = { "X-Gen402-Buyer": buyer };
-    if (!metered) {
-      headers["X-Gen402-Metered"] = demoMode ? "demo mode: nothing on-chain" : "paywall: unlimited, nothing to consume";
-      return { status: 200, headers, raw: upstream.body };
-    }
-
-    // Metered / subscription: release only after a finalized, successful
-    // use_call(). Anything else: the held body is dropped.
+    // 4. Consume on-chain; release only after FINALIZED + success.
     let used;
     try {
-      used = await chain.consumeCall(listing.id, buyer);
+      used = await chain.consumeTicket(ticketId, secretHex);
     } catch (e) {
-      return refuse(502, `credit consumption failed: ${String(e && e.message ? e.message : e).slice(0, 200)}; no data released`);
+      return refuse(502, `ticket consumption failed: ${short(e)}; no data released`);
     }
     if (!used || used.finalized !== true || used.success !== true) {
       const why = used && used.reason ? used.reason : "not finalized with a successful result";
-      const status = used && used.noCredits ? 402 : 502;
-      if (status === 402) return payRequired(listing, `credit consumption rejected: ${why}; no data released`);
-      const r = refuse(502, `credit consumption failed: ${why}; no data released`);
+      const r = used && used.rejected
+        ? refuse(401, `ticket consumption rejected by the contract: ${why}; no data released`)
+        : refuse(502, `ticket consumption failed: ${why}; no data released`);
       if (used && used.hash) r.headers["X-Gen402-Consumption"] = used.hash;
       return r;
     }
-    headers["X-Gen402-Metered"] = "one call consumed on-chain, FINALIZED";
-    headers["X-Gen402-Consumption"] = used.hash;
+    const headers = {
+      "X-Gen402-Buyer": headerSafe(`0x${ticket.buyer}`, 42),
+      "X-Gen402-Ticket": String(ticketId),
+      "X-Gen402-Metered": ticket.metered ? "one reserved call consumed on-chain, FINALIZED" : "paywall ticket consumed on-chain, FINALIZED",
+      "X-Gen402-Consumption": used.hash,
+    };
     if (used.callsLeft !== undefined && used.callsLeft !== null) headers["X-Gen402-Calls-Left"] = String(used.callsLeft);
     return { status: 200, headers, raw: upstream.body };
   }
 
   async function handleData({ listing, headers }) {
-    const proof = await proveBuyer(listing, headers || {});
-    if (proof.fail) return proof.fail;
-    return withLock(`${proof.buyer}:${listing.id}`, () => serve(listing, proof.buyer));
+    const h = headers || {};
+    const ticket = h["x-ticket"];
+    const secret = h["x-ticket-secret"];
+    if (!ticket && !secret) {
+      const tx = h["x-payment"];
+      if (tx || h["x-buyer"] || h["x-signature"]) {
+        return payRequired(listing,
+          (tx && TX_HASH_RE.test(String(tx)) ? "a transaction hash and an address are public and are not accepted as proof; " : "")
+          + "reserve a call on-chain and present its ticket and secret");
+      }
+      return payRequired(listing, "no ticket presented");
+    }
+    if (typeof ticket !== "string" || !TICKET_RE.test(ticket)) return refuse(401, "X-Ticket is missing or malformed");
+    if (typeof secret !== "string" || !SECRET_RE.test(secret)) return refuse(401, "X-Ticket-Secret is missing or malformed (0x + 64 hex)");
+    if (demoMode) {
+      return refuse(503, "demo mode: no contract is configured, so tickets cannot be checked and no data is released");
+    }
+    const secretHex = "0x" + secret.replace(/^0x/i, "").toLowerCase();
+    return withLock(ticket, () => serve(listing, Number(ticket), secretHex));
   }
 
   return {
-    issueChallenge,
     handleData,
     // test / health visibility only
-    _openChallenges: () => { prune(); return challenges.size; },
     _activeLocks: () => locks.size,
   };
 }

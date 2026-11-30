@@ -2,65 +2,78 @@
   "network": "studionet",
   "chainId": 61999,
   "rpc": "https://studio.genlayer.com/api",
-  "contractAddress": "0x3B0850628992B0F322D1Af7196a9337AdF7655B4",
+  "version": "milestone-1",
   "deployer": "0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399",
-  "account": "0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399",
-  "explorer": "https://explorer-studio.genlayer.com/address/0x3B0850628992B0F322D1Af7196a9337AdF7655B4",
-  "deployTx": "0xe18938185a0a0473a79346f2cd3f9328732d92414ce4f1ed8f0c9d891e3c5f4d",
-  "steps": {
-    "buyAccess1": "0xe9dcb85e4e6194b0683ea9312253d33678561c4b930c7c4ae9e3f2b236a78f14",
-    "verifyDelivery1": "0x6796a5c338f810d0b5089215b7bb59faa357aa8ebe308e8d2512028ff83636e3",
-    "verifyDelivery1Finalized": true,
-    "buyCredits2": "0x2301b89ca9b2456f5e979e81c43029b375f117381f6223721e171372ba0342b5",
-    "buyCredits2Finalized": true
+  "disputeWindowSeconds": 86400,
+  "deployTx": "0x8d5efa3c67c754fd5598b3801e32b08e12e505084eb13821b035dc67cb1452d3",
+  "contractAddress": "0x08D144F944fB505830BB68eE408d168e92579A3F",
+  "explorer": "https://explorer-studio.genlayer.com/address/0x08D144F944fB505830BB68eE408d168e92579A3F",
+  "deployStatus": {
+    "tx": "0x8d5efa3c67c754fd5598b3801e32b08e12e505084eb13821b035dc67cb1452d3",
+    "status": "FINALIZED",
+    "consensus": "MAJORITY_AGREE",
+    "execution": "FINISHED_WITH_RETURN"
+  },
+  "config": {
+    "version": "milestone-1",
+    "owner": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+    "gateway": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+    "dispute_window_seconds": 86400,
+    "subscription_calls": 30,
+    "max_tickets_per_reserve": 20,
+    "listings": 0,
+    "purchases": 0,
+    "tickets": 0,
+    "now": 1796003088
   },
   "seedTxs": {
-    "1": "0x90f99a436d6a0673971a1cc8b744cbdd4359653db8ed3000037ba639aa47e37f",
-    "2": "0x7f14dad098ea07056a3218ce39d8f6a5f4b4c2bb8f1ceddb775146fd143cc490",
-    "3": "0x5643b101b3d1ac9c551f99fd26f7ee212ca3e42e07ddbfd5c9918f82db7eac68"
+    "1": {
+      "tx": "0x35c370ad75ca562ccb34065a84d8a5029ef6229253d70a1f675040f99470832c",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN"
+    },
+    "2": {
+      "tx": "0xac179f3c9c7aa7e4afdbca0823ea3cc26d7e163a1a674e6ecf35921bb7f77022",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN"
+    },
+    "3": {
+      "tx": "0x9fb4212c19ac1aad514ed58a01348d9126cf07bfd16bcd21b1b689f3b24190b6",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN"
+    }
   },
-  "gatewayVerification": {
-    "realBuyAccess1": "200, {\"bitcoin\":{\"usd\":62594}}",
-    "deployTxAsPayment": "402",
-    "seedTx2AsPaymentForListing1": "402",
-    "buyAccessTxAsPaymentForListing2": "402",
-    "realBuyCredits2": "200, live Open-Meteo Jakarta JSON",
-    "gatewayUseCall2": "calls_left 10 -> 9 after the gateway served /data/2 once",
-    "note": "gateway loads the presented tx with genlayer-js and requires from==buyer, to==contract, and the decoded call to be buy_access/buy_credits for that listing with the right value; a receipt-only check was found insufficient (a deploy or create_listing tx from the same buyer passed it) and was replaced"
-  },
-  "reads": {
-    "hasAccess": true,
-    "verdict1": "{\"verdict\": \"MATCH\", \"confidence\": 99, \"reason\": \"The source contains valid JSON with a Bitcoin price in USD, matching the listing's promised BTC/USD price data.\", \"checked_by\": \"fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399\"}",
-    "sellerBalance": "2000000000000000000",
-    "access2": "{\"model\": 1, \"calls_left\": 10, \"unlimited\": false, \"paid\": 1000000000000000000, \"refunded\": false}",
-    "listings": [
-      {
-        "id": 1,
-        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
-        "title": "BTC Price Snapshot",
-        "description": "Live Bitcoin price in USD from the CoinGecko public API (simple price endpoint). Returns the current BTC/USD price as JSON.",
-        "data_url": "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd",
-        "model": 0,
-        "price_wei": 1000000000000000000
-      },
-      {
-        "id": 2,
-        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
-        "title": "Jakarta Weather Now",
-        "description": "Current weather in Jakarta, Indonesia from the Open-Meteo public API: temperature, humidity, weather code and wind speed.",
-        "data_url": "https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.8&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
-        "model": 1,
-        "price_wei": 100000000000000000
-      },
-      {
-        "id": 3,
-        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
-        "title": "Top Crypto Market Brief",
-        "description": "Top-2 crypto market-cap brief (Bitcoin and Ethereum) from the CoinGecko public markets API: current price, market cap and 24h change.",
-        "data_url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum&order=market_cap_desc&per_page=2&page=1",
-        "model": 2,
-        "price_wei": 2000000000000000000
-      }
-    ]
-  }
+  "listings": [
+    {
+      "id": 1,
+      "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+      "title": "BTC Price Snapshot",
+      "description": "Live Bitcoin price in USD from the CoinGecko public API (simple price endpoint). Returns the current BTC/USD price as JSON.",
+      "data_url": "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd",
+      "model": 0,
+      "price_wei": 1000000000000000000
+    },
+    {
+      "id": 2,
+      "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+      "title": "Jakarta Weather Now",
+      "description": "Current weather in Jakarta, Indonesia from the Open-Meteo public API: temperature, humidity, weather code and wind speed.",
+      "data_url": "https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.8&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+      "model": 1,
+      "price_wei": 100000000000000000
+    },
+    {
+      "id": 3,
+      "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+      "title": "Top Crypto Market Brief",
+      "description": "Top-2 crypto market-cap brief (Bitcoin and Ethereum) from the CoinGecko public markets API: current price, market cap and 24h change.",
+      "data_url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum&order=market_cap_desc&per_page=2&page=1",
+      "model": 2,
+      "price_wei": 2000000000000000000
+    }
+  ],
+  "deployedAt": "2026-11-30T01:47:47.446Z"
 }

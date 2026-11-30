@@ -1,6 +1,6 @@
 {
   "name": "gen402",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Gen402 - x402 Data Marketplace on GenLayer (studionet)",
   "scripts": {
     "start": "node gateway/server.js",

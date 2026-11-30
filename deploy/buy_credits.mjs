@@ -1,27 +1,23 @@
-// Buy metered credits for a listing on an already-deployed Gen402 contract.
+// Buy metered credits for a listing on a deployed Gen402 contract.
+// Fee-aware write; the Address argument of the read-back is a CalldataAddress.
 // Usage:
-//   CONTRACT=0x... PRIVATE_KEY=0x<testnet key> node deploy/buy_credits.mjs [credits]
-// Defaults: 10 credits for listing #2 (0.1 GEN each = 1 GEN).
-// The key is only read from the environment and never printed or written
-// anywhere by this script.
-import { createAccount, createClient } from "genlayer-js";
-import { studionet } from "genlayer-js/chains";
-import { TransactionStatus } from "genlayer-js/types";
+//   CONTRACT=0x... PRIVATE_KEY=0x<studionet test key> node deploy/buy_credits.mjs [credits] [listing]
+// Defaults: 10 credits for listing #2 (0.1 GEN each = 1 GEN). The payment is
+// held in escrow by the contract for the dispute window.
+// The key is read from the environment only and never printed or written.
+import { accountOf, addr, clientFor, read, readJson, requireContract, requireKey, write } from "./lib.mjs";
 
-const RPC_URL = process.env.RPC_URL || "https://studio.genlayer.com/api";
-const CONTRACT = (process.env.CONTRACT || "").trim();
-const PRIVATE_KEY = (process.env.PRIVATE_KEY || "").trim();
-if (!/^0x[0-9a-fA-F]{40}$/.test(CONTRACT)) { console.error("CONTRACT env must be a 0x address"); process.exit(2); }
-if (!/^0x[0-9a-fA-F]{64}$/.test(PRIVATE_KEY)) { console.error("PRIVATE_KEY env must be a 0x + 64 hex testnet key"); process.exit(2); }
+const CONTRACT = requireContract();
+const key = requireKey("PRIVATE_KEY");
 const credits = Number(process.argv[2] || 10);
+const listingId = Number(process.argv[3] || 2);
+if (!Number.isInteger(credits) || credits < 1 || credits > 1000) { console.error("credits must be 1-1000"); process.exit(2); }
 
-const account = createAccount(PRIVATE_KEY);
-console.log("Account:", account.address);
-const client = createClient({ chain: studionet, endpoint: RPC_URL, account });
-// 10 credits x 0.1 GEN = 1 GEN
-const hash = await client.writeContract({ address: CONTRACT, functionName: "buy_credits", args: [2, credits], value: BigInt(credits) * 100000000000000000n });
-console.log("buy_credits tx:", hash);
-await client.waitForTransactionReceipt({ hash, status: TransactionStatus.FINALIZED, retries: 60, interval: 5000 });
-console.log("FINALIZED");
-const access = await client.readContract({ address: CONTRACT, functionName: "get_access", args: [account.address, 2] });
-console.log("access #2:", access);
+const client = clientFor(key);
+const me = accountOf(key).address;
+console.log("Account:", me);
+const listing = JSON.parse(await read(client, CONTRACT, "get_listing", [listingId]));
+if (Number(listing.model) !== 1) { console.error(`listing #${listingId} is not metered`); process.exit(2); }
+const r = await write(client, CONTRACT, "buy_credits", [listingId, credits], BigInt(credits) * BigInt(listing.price_wei));
+console.log(`buy_credits tx: ${r.tx}  ${r.status} / ${r.consensus} / ${r.execution}`);
+console.log(`access #${listingId}:`, JSON.stringify(await readJson(client, CONTRACT, "get_access", [addr(me), listingId])));

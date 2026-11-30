@@ -7,13 +7,15 @@
 //
 // Address arguments must be wrapped in CalldataAddress: genlayer-js 2.x passes
 // a "0x..." string through as a str, and the contract fails with
-// "'str' object has no attribute 'as_bytes'" (seen on set_gateway, 28 Nov).
+// "'str' object has no attribute 'as_bytes'".
 import { hexToBytes } from "viem";
 import { CalldataAddress } from "genlayer-js/types";
 
-const toAddr = (hex) => new CalldataAddress(hexToBytes(hex));
+export const toAddr = (hex) => new CalldataAddress(hexToBytes(hex));
 
 const OK_CONSENSUS = new Set(["MAJORITY_AGREE", "AGREE"]);
+// Contract messages that mean "this ticket can never be consumed (again)".
+const REJECT_RE = /already consumed|not open|voided by a refund|Wrong ticket secret|Ticket not found/i;
 
 export async function createStudionetChain({ rpcUrl, contractAddress, gatewayPrivateKey, finalizeRetries = 100, finalizeIntervalMs = 6000, log = () => {} }) {
   const sdk = await import("genlayer-js");
@@ -28,6 +30,9 @@ export async function createStudionetChain({ rpcUrl, contractAddress, gatewayPri
   const client = sdk.createClient(config);
 
   const read = (functionName, args = []) => client.readContract({ address: contractAddress, functionName, args });
+  // State as of the latest FINALIZED transaction only.
+  const readFinal = (functionName, args = []) =>
+    client.readContract({ address: contractAddress, functionName, args, transactionHashVariant: "latest-final" });
 
   async function feesFor(functionName, args, value = 0n) {
     const est = await client.estimateTransactionFeesForWrite({ address: contractAddress, functionName, args, value });
@@ -56,8 +61,9 @@ export async function createStudionetChain({ rpcUrl, contractAddress, gatewayPri
     };
   }
 
-  async function accessRecord(buyer, listingId) {
-    return JSON.parse(await read("get_access", [toAddr(buyer), listingId]));
+  async function getTicket(ticketId) {
+    const raw = await readFinal("get_ticket", [ticketId]);
+    return raw ? JSON.parse(raw) : null;
   }
 
   return {
@@ -65,46 +71,43 @@ export async function createStudionetChain({ rpcUrl, contractAddress, gatewayPri
     gatewayAddress: account ? account.address : null,
     canConsume: () => account !== null,
     read,
-    hasAccess: (buyer, listingId) => read("has_access", [toAddr(buyer), listingId]),
-    accessRecord,
+    readFinal,
+    getTicket,
 
-    // Consume one call for `buyer` and report only what the chain confirms.
-    async consumeCall(listingId, buyer) {
+    // Consume one ticket and report only what the chain confirms.
+    async consumeTicket(ticketId, secretHex) {
       if (!account) return { finalized: false, success: false, reason: "no gateway key configured" };
+      const args = [ticketId, secretHex];
       // Studio simulates this exact call first. If the simulation fails the
-      // call would revert (no calls left, refunded, gateway not registered),
-      // so nothing is sent and nothing is released.
+      // call would revert (ticket consumed, voided, wrong secret, gateway not
+      // registered), so nothing is sent and nothing is released.
       let fees;
       try {
-        fees = await feesFor("use_call", [listingId, toAddr(buyer)]);
+        fees = await feesFor("consume_ticket", args);
       } catch (e) {
-        let noCredits = false;
-        try {
-          const rec = await accessRecord(buyer, listingId);
-          noCredits = !rec.unlimited && (rec.refunded || Number(rec.calls_left) <= 0);
-        } catch { /* keep noCredits false: unknown */ }
+        const text = String(e && e.message ? e.message : e);
         return {
-          finalized: false, success: false, noCredits,
-          reason: noCredits ? "no calls left for this buyer" : `use_call simulation failed (${String(e.message).slice(0, 140)})`,
+          finalized: false, success: false, rejected: REJECT_RE.test(text),
+          reason: `consume_ticket simulation failed (${text.slice(0, 160)})`,
         };
       }
-      const hash = await client.writeContract({ address: contractAddress, functionName: "use_call", args: [listingId, toAddr(buyer)], value: 0n, fees });
-      log(`use_call(${listingId}, ${buyer}) sent: ${hash}`);
+      const hash = await client.writeContract({ address: contractAddress, functionName: "consume_ticket", args, value: 0n, fees });
+      log(`consume_ticket(${ticketId}) sent: ${hash}`);
       let outcome;
       try {
         outcome = await finalizedOutcome(hash);
       } catch (e) {
-        return { finalized: false, success: false, hash, reason: `use_call ${hash} could not be confirmed (${String(e.message).slice(0, 100)})` };
+        return { finalized: false, success: false, hash, reason: `consume_ticket ${hash} could not be confirmed (${String(e.message).slice(0, 100)})` };
       }
       if (!outcome.finalized) {
-        return { ...outcome, success: false, hash, reason: `use_call ${hash} is ${outcome.status}, not FINALIZED` };
+        return { ...outcome, success: false, hash, reason: `consume_ticket ${hash} is ${outcome.status}, not FINALIZED` };
       }
       if (!outcome.success) {
-        return { ...outcome, hash, reason: `use_call ${hash} ended ${outcome.status} / ${outcome.execution} / ${outcome.consensus}` };
+        // Finalized with an error: the contract refused it (for example a
+        // second gateway instance consumed the same ticket first).
+        return { ...outcome, hash, rejected: outcome.execution === "FINISHED_WITH_ERROR", reason: `consume_ticket ${hash} ended ${outcome.status} / ${outcome.execution} / ${outcome.consensus}` };
       }
-      let callsLeft = null;
-      try { callsLeft = Number((await accessRecord(buyer, listingId)).calls_left); } catch { /* informational only */ }
-      return { ...outcome, hash, callsLeft };
+      return { ...outcome, hash };
     },
 
     // Used by POST /verify/:id (the gateway pays the fee).

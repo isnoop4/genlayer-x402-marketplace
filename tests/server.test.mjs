@@ -1,13 +1,11 @@
 // HTTP-level checks: the real gateway/server.js started in DEMO mode (no
-// contract, no network; the upstream fetch is the only outside call and the
-// tests that need it are skipped when it is unreachable).
+// contract, no network).
 //   node --test tests/*.test.mjs
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 18000 + Math.floor(Math.random() * 2000);
@@ -26,32 +24,39 @@ before(async () => {
 });
 after(() => child && child.kill("SIGTERM"));
 
-test("HTTP: no proof -> 402 with the x402 body and proof instructions", async () => {
+test("HTTP: no ticket -> 402 with the x402 body and ticket instructions", async () => {
   const r = await fetch(`${BASE}/data/2`);
   assert.equal(r.status, 402);
   const j = await r.json();
   assert.equal(j.x402Version, 1);
-  assert.match(j.accepts[0].extra.howToProve, /challenge/);
+  assert.match(j.accepts[0].extra.howToReserve, /reserve_calls/);
+  assert.match(j.accepts[0].extra.howToRequest, /X-Ticket/);
 });
 
 test("HTTP: tx hash + address headers only -> 402", async () => {
-  const r = await fetch(`${BASE}/data/1`, { headers: { "X-Payment": "0x" + "ab".repeat(32), "X-Buyer": "0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399" } });
+  const r = await fetch(`${BASE}/data/1`, { headers: { "X-Payment": "0x" + "ab".repeat(32), "X-Buyer": "0x" + "12".repeat(20) } });
   assert.equal(r.status, 402);
   assert.match(r.headers.get("x-gen402-reason"), /not accepted as proof/);
 });
 
-test("HTTP: challenge is bound to the request, and a forged or replayed proof is rejected", async () => {
-  const buyer = privateKeyToAccount(generatePrivateKey());
-  const attacker = privateKeyToAccount(generatePrivateKey());
-  const c = await (await fetch(`${BASE}/challenge/1?buyer=${buyer.address}`)).json();
-  assert.ok(c.message.includes(`Gateway: ${BASE}`));
-  assert.ok(c.message.includes("Listing: 1"));
-  const forged = await fetch(`${BASE}/data/1`, { headers: { "X-Buyer": buyer.address, "X-Nonce": c.nonce, "X-Signature": await attacker.signMessage({ message: c.message }) } });
-  assert.equal(forged.status, 401);
-  const wrongListing = await fetch(`${BASE}/data/2`, { headers: { "X-Buyer": buyer.address, "X-Nonce": c.nonce, "X-Signature": await buyer.signMessage({ message: c.message }) } });
-  assert.equal(wrongListing.status, 401);
-  assert.equal((await fetch(`${BASE}/challenge/1?buyer=nope`)).status, 400);
-  assert.equal((await fetch(`${BASE}/challenge/999?buyer=${buyer.address}`)).status, 404);
+test("HTTP: malformed ticket headers -> 401; a ticket in demo mode releases nothing", async () => {
+  const bad = await fetch(`${BASE}/data/1`, { headers: { "X-Ticket": "1; DROP", "X-Ticket-Secret": "0x" + "ab".repeat(32) } });
+  assert.equal(bad.status, 401);
+  const short = await fetch(`${BASE}/data/1`, { headers: { "X-Ticket": "1", "X-Ticket-Secret": "0x1234" } });
+  assert.equal(short.status, 401);
+  const demo = await fetch(`${BASE}/data/1`, { headers: { "X-Ticket": "1", "X-Ticket-Secret": "0x" + "ab".repeat(32) } });
+  assert.equal(demo.status, 503);
+  assert.match(demo.headers.get("x-gen402-reason"), /demo mode/);
+  assert.equal((await fetch(`${BASE}/data/999`)).status, 404);
+  assert.equal((await fetch(`${BASE}/ticket/abc`)).status, 400);
+  assert.equal((await fetch(`${BASE}/ticket/1`)).status, 503);
+});
+
+test("HTTP: the removed challenge route is gone; health reports tickets disabled without a key", async () => {
+  assert.equal((await fetch(`${BASE}/challenge/1?buyer=0x${"12".repeat(20)}`)).status, 404);
+  const h = await (await fetch(`${BASE}/health`)).json();
+  assert.equal(h.demoMode, true);
+  assert.equal(h.ticketsEnabled, false);
 });
 
 test("HTTP: page and scripts are served with a CSP that forbids inline script", async () => {

@@ -17,10 +17,26 @@
     var why = r.headers.get("X-Gen402-Reason");
     return why ? "\nreason: " + why : "";
   }
+  function hex(bytes) {
+    return Array.prototype.map.call(bytes, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+  }
 
-  async function reqNoProof(id) {
+  // The secret is made in this browser tab and is never sent anywhere until
+  // you press "Request with ticket". Only its sha256 goes on-chain.
+  async function makeSecret() {
+    var bytes = new Uint8Array(32);
+    crypto.getRandomValues(bytes);
+    var digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    document.getElementById("secret").value = "0x" + hex(bytes);
+    document.getElementById("commitment").value = hex(digest);
+    out.textContent = "New secret made in this tab. Put the commitment on-chain from the buyer account:\n"
+      + "  reserve_calls(<listing id>, \"" + hex(digest) + "\")\n"
+      + "Wait for FINALIZED, note the ticket id it returns, then press \"Request with ticket\".";
+  }
+
+  async function reqNoTicket(id) {
     var r = await fetch("/data/" + id);
-    show("GET /data/" + id + " (no proof)" + reason(r), r.status, await readBody(r));
+    show("GET /data/" + id + " (no ticket)" + reason(r), r.status, await readBody(r));
   }
 
   async function reqTxOnly(id) {
@@ -30,38 +46,33 @@
     show("GET /data/" + id + " (tx hash + address only)" + reason(r), r.status, await readBody(r));
   }
 
-  async function reqWithProof(id) {
-    if (!window.ethereum) {
-      out.textContent = "No browser wallet found. Run the same flow from a terminal:\n"
-        + "  BUYER_PRIVATE_KEY=0x… node gateway/client.mjs " + location.origin + " " + id;
+  async function reqWithTicket(id) {
+    var ticket = document.getElementById("ticket").value.trim();
+    var secret = document.getElementById("secret").value.trim();
+    if (!/^[1-9][0-9]*$/.test(ticket) || !/^(0x)?[0-9a-fA-F]{64}$/.test(secret)) {
+      out.textContent = "Fill in the ticket id (a number) and the ticket secret (0x + 64 hex) first.";
       return;
     }
     try {
-      var accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
-      var buyer = String(accounts[0]);
-      document.getElementById("buyer").value = buyer;
-      out.textContent = "Requesting a challenge…";
-      var c = await fetch("/challenge/" + id + "?buyer=" + encodeURIComponent(buyer));
-      var challenge = await readBody(c);
-      if (!c.ok) return show("GET /challenge/" + id, c.status, challenge);
-      out.textContent = "Sign the challenge in your wallet…\n\n" + challenge.message;
-      var signature = await window.ethereum.request({ method: "personal_sign", params: [challenge.message, buyer] });
-      out.textContent = "Proof sent. For metered and subscription listings the gateway now waits for the credit consumption to finalize on-chain…";
-      var r = await fetch("/data/" + id, { headers: { "X-Buyer": buyer, "X-Nonce": challenge.nonce, "X-Signature": signature } });
+      out.textContent = "Ticket sent. The gateway now consumes it on-chain and waits for FINALIZED before it releases the data (this takes a while)…";
+      var r = await fetch("/data/" + id, { headers: { "X-Ticket": ticket, "X-Ticket-Secret": secret } });
       var used = r.headers.get("X-Gen402-Consumption");
-      show("GET /data/" + id + " (signed proof)" + reason(r) + (used ? "\nconsumption tx: " + used : ""), r.status, await readBody(r));
+      show("GET /data/" + id + " (ticket #" + ticket + ")" + reason(r) + (used ? "\nconsumption tx: " + used : ""), r.status, await readBody(r));
     } catch (e) {
       out.textContent = "Stopped: " + (e && e.message ? e.message : String(e));
     }
   }
 
   async function load() {
+    document.getElementById("make-secret").addEventListener("click", function () {
+      makeSecret().catch(function (e) { out.textContent = "Could not make a secret: " + (e && e.message ? e.message : String(e)); });
+    });
     var r = await fetch("/listings");
     var j = await r.json();
     R.renderMeta(document, document.getElementById("meta"), j);
     R.renderListings(document, document.getElementById("listings"), j.listings, [
-      { label: "Request without proof", onClick: reqNoProof },
-      { label: "Request with wallet proof", onClick: reqWithProof },
+      { label: "Request without ticket", onClick: reqNoTicket },
+      { label: "Request with ticket", onClick: reqWithTicket },
       { label: "Send tx hash only", onClick: reqTxOnly },
     ]);
   }

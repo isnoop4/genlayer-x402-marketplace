@@ -1,111 +1,80 @@
-// Live check of the Gen402 gateway rules against the deployed contract on
-// studionet. Starts real gateway processes, pays with a throwaway buyer, and
-// records every result (public data only) in live-check-results.json.
+// Live check of Gen402 Milestone 1 on studionet: escrow with a dispute
+// window, on-chain call tickets, and refund of the unused portion.
+// Starts real gateway processes, uses throwaway accounts for the gateway,
+// buyer, attacker and a second seller, and records every result (public data
+// only) in live-check-results.json.
 //
 // Usage:
 //   CONTRACT=0x... OWNER_PRIVATE_KEY=0x<contract owner key> node deploy/live-check.mjs
 //
-// OWNER_PRIVATE_KEY is used for exactly one transaction: set_gateway(<fresh
-// throwaway gateway account>). It is read from the environment only and never
-// printed, logged or written. Without it the script runs as a REHEARSAL: the
-// gateway account is not registered, so metered consumption is expected to
-// fail closed (useful on its own: it shows "failed consumption -> no data").
+// OWNER_PRIVATE_KEY (the owner is also the seller of listings #1-#3) is used
+// for: set_gateway(<throwaway gateway>), one withdraw that must be refused
+// inside the dispute window, and one withdraw after a MATCH verdict. It is
+// read from the environment only and never printed, logged or written; the
+// gateway child processes do not receive it.
 //
-// The gateway, buyer and attacker accounts are generated in memory, funded
-// through Studio's sim_fundAccount, and their keys are discarded on exit.
-// Every write is sent once; nothing is re-sent.
+// Throwaway accounts are generated in memory, funded through Studio's
+// sim_fundAccount, and their keys and ticket secrets are discarded on exit.
+// Every write is sent once, one at a time; nothing is re-sent. The run stops
+// at the first rate-limit answer instead of retrying.
 import { spawn } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import http from "node:http";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { hexToBytes } from "viem";
+import {
+  EXPLORER, RPC_URL, addr, clientFor, fund, read, readJson, requireContract, requireKey, sleep, txInfo, write, writeExpectingRefusal,
+} from "./lib.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, "..");
-const RPC_URL = process.env.RPC_URL || "https://studio.genlayer.com/api";
-const CONTRACT = (process.env.CONTRACT || "").trim();
-const OWNER_KEY = (process.env.OWNER_PRIVATE_KEY || "").trim();
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const CONTRACT = requireContract();
+const OWNER_KEY = requireKey("OWNER_PRIVATE_KEY");
 const OUT_FILE = path.resolve(ROOT, process.env.OUT_FILE || "live-check-results.json");
-if (!/^0x[0-9a-fA-F]{40}$/.test(CONTRACT)) { console.error("CONTRACT env must be a 0x address"); process.exit(2); }
-if (OWNER_KEY && !/^0x[0-9a-fA-F]{64}$/.test(OWNER_KEY)) { console.error("OWNER_PRIVATE_KEY must be 0x + 64 hex"); process.exit(2); }
-const REHEARSAL = !OWNER_KEY;
-const METERED = 2; // Jakarta Weather Now, 0.1 GEN per credit
+const PAUSE_MS = Number(process.env.PAUSE_MS || 20000);
 const PAYWALL = 1; // BTC Price Snapshot, 1 GEN once
-const PORTS = { registered: 8794, noKey: 8795, unregistered: 8796 };
-// Studio's public RPC allows about 30 requests a minute. The checks are paced,
-// and the run stops at the first rate-limit answer instead of retrying.
-const PAUSE_MS = Number(process.env.PAUSE_MS || 25000);
+const METERED = 2; // Jakarta Weather Now, 0.1 GEN per credit
+const PORTS = { registered: 8794, noKey: 8795 };
+const TENTH = 10n ** 17n;
 
-const { createAccount, createClient } = await import("genlayer-js");
-const { studionet } = await import("genlayer-js/chains");
-const { TransactionStatus } = await import("genlayer-js/types");
-const { CalldataAddress } = await import("genlayer-js/types");
-// genlayer-js 2.x does not convert a "0x..." string into the contract's Address
-// type — the contract then receives a str and fails with
-// "'str' object has no attribute 'as_bytes'" (tx 0x899e509b…754cff1, 28 Nov).
-// Wrap every Address argument in CalldataAddress.
-const addr = (hex) => new CalldataAddress(hexToBytes(hex));
+const keys = { gateway: generatePrivateKey(), buyer: generatePrivateKey(), attacker: generatePrivateKey(), seller: generatePrivateKey() };
+const A = Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, privateKeyToAccount(v).address]));
+const C = Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, clientFor(v)]));
+C.owner = clientFor(OWNER_KEY);
+A.owner = privateKeyToAccount(OWNER_KEY).address;
+const reader = C.buyer;
 
-const keys = { gateway: generatePrivateKey(), buyer: generatePrivateKey(), attacker: generatePrivateKey(), stranger: generatePrivateKey() };
-const signer = { buyer: privateKeyToAccount(keys.buyer), attacker: privateKeyToAccount(keys.attacker) };
-const gatewayAddress = privateKeyToAccount(keys.gateway).address;
-const clientFor = (key) => createClient({ chain: studionet, endpoint: RPC_URL, account: createAccount(key) });
-const buyerClient = clientFor(keys.buyer);
-const reader = buyerClient;
+const newSecret = () => { const s = "0x" + randomBytes(32).toString("hex"); return { s, c: createHash("sha256").update(Buffer.from(s.slice(2), "hex")).digest("hex") }; };
 
 const results = {
-  network: "studionet", chainId: 61999, contract: CONTRACT,
-  explorer: `https://explorer-studio.genlayer.com/address/${CONTRACT}`,
-  mode: REHEARSAL ? "rehearsal (gateway account not registered)" : "live",
+  network: "studionet", chainId: 61999, contract: CONTRACT, explorer: `${EXPLORER}/address/${CONTRACT}`,
   startedAt: new Date().toISOString(),
-  accounts: { gateway: gatewayAddress, buyer: signer.buyer.address, attacker: signer.attacker.address },
+  accounts: { owner_and_seller_of_listings_1_to_3: A.owner, gateway: A.gateway, buyer: A.buyer, attacker: A.attacker, second_seller: A.seller },
   transactions: {}, checks: [],
 };
 const save = () => writeFile(OUT_FILE, JSON.stringify(results, null, 2) + "\n");
 
-async function fund(address, gen) {
-  const r = await fetch(RPC_URL, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "sim_fundAccount", params: [address, gen * 1e18] }),
-  });
-  const j = await r.json();
-  if (j.error) throw new Error(`sim_fundAccount: ${JSON.stringify(j.error).slice(0, 200)}`);
-}
-
-async function txInfo(client, hash) {
-  const t = await client.getTransaction({ hash });
-  return { tx: hash, status: t.statusName, consensus: t.result_name, execution: t.txExecutionResultName };
-}
-
-// One fee-aware write, sent once, waited to FINALIZED.
-async function write(client, label, functionName, args, value = 0n) {
-  let est;
+async function tx(label, client, fn, args = [], value = 0n) {
+  console.log(`  -> ${label}`);
   try {
-    est = await client.estimateTransactionFeesForWrite({ address: CONTRACT, functionName, args, value });
+    const info = await write(client, CONTRACT, fn, args, value);
+    results.transactions[label] = info;
+    await save();
+    console.log(`     ${info.tx} ${info.status} / ${info.consensus} / ${info.execution}`);
+    await sleep(PAUSE_MS);
+    return info;
   } catch (e) {
-    console.log(`  (fee simulation unavailable for ${label}: ${String(e.message).slice(0, 100)}; using the default estimate)`);
-    est = await client.estimateTransactionFees();
+    results.transactions[label] = { error: String(e.message).replace(/\s+/g, " ").slice(0, 300), ...(e.info || {}) };
+    await save();
+    throw e;
   }
-  const fees = { distribution: est.distribution, feeValue: est.feeValue };
-  if (est.messageAllocations) fees.messageAllocations = est.messageAllocations;
-  const hash = await client.writeContract({ address: CONTRACT, functionName, args, value, fees });
-  console.log(`  ${label}: ${hash}`);
-  results.transactions[label] = { tx: hash };
-  await save();
-  await client.waitForTransactionReceipt({ hash, status: TransactionStatus.FINALIZED, retries: 150, interval: 6000 });
-  const info = await txInfo(client, hash);
-  results.transactions[label] = info;
-  await save();
-  console.log(`  ${label}: ${info.status} / ${info.consensus} / ${info.execution}`);
-  if (info.execution !== "FINISHED_WITH_RETURN") throw new Error(`${label} did not succeed`);
-  return hash;
 }
+const access = (who, id) => readJson(reader, CONTRACT, "get_access", [addr(who), id]);
+const escrow = (who) => readJson(reader, CONTRACT, "seller_escrow", [addr(who)]);
+const ticket = async (id) => { const raw = await read(reader, CONTRACT, "get_ticket", [id]); return raw ? JSON.parse(raw) : null; };
+const ticketId = async (who, commit) => Number(await read(reader, CONTRACT, "find_ticket", [addr(who), commit]));
 
-const access = async (who, id) => JSON.parse(await reader.readContract({ address: CONTRACT, functionName: "get_access", args: [addr(who), id] }));
-
-// Plain http GET with no client-side timeout (finalization can take minutes).
 function get(port, pathname, headers = {}) {
   return new Promise((resolve, reject) => {
     const req = http.request({ host: "127.0.0.1", port, path: pathname, method: "GET", headers }, (res) => {
@@ -117,24 +86,13 @@ function get(port, pathname, headers = {}) {
     req.end();
   });
 }
-
-async function challenge(port, id, account) {
-  const c = await get(port, `/challenge/${id}?buyer=${account.address}`);
-  if (c.status !== 200) throw new Error(`challenge failed: ${c.status} ${c.body.slice(0, 200)}`);
-  return JSON.parse(c.body);
-}
-async function signedHeaders(port, id, account, signWith = account) {
-  const ch = await challenge(port, id, account);
-  return { "X-Buyer": account.address, "X-Nonce": ch.nonce, "X-Signature": await signWith.signMessage({ message: ch.message }) };
-}
-
-const looksLikeData = (r) => r.status === 200 && r.body.trim().startsWith("{") && !r.body.includes('"error"');
+const withTicket = (port, listing, id, secret) => get(port, `/data/${listing}`, { "X-Ticket": String(id), "X-Ticket-Secret": secret });
+const looksLikeData = (r) => r.status === 200 && /^[\[{]/.test(r.body.trim()) && !r.body.includes('"error"');
 function summary(r) {
   return {
     http: r.status,
     reason: r.headers["x-gen402-reason"] || null,
     consumptionTx: r.headers["x-gen402-consumption"] || null,
-    callsLeftHeader: r.headers["x-gen402-calls-left"] || null,
     dataReleased: looksLikeData(r),
     bodySample: looksLikeData(r) ? r.body.slice(0, 90) : undefined,
   };
@@ -143,15 +101,15 @@ async function check(name, expect, fn) {
   const entry = { name, expect };
   try {
     const { pass, ...detail } = await fn();
-    Object.assign(entry, detail, { pass });
+    Object.assign(entry, detail, { pass: Boolean(pass) });
   } catch (e) {
-    Object.assign(entry, { pass: false, error: String(e && e.message ? e.message : e).slice(0, 300) });
+    Object.assign(entry, { pass: false, error: String(e && e.message ? e.message : e).replace(/\s+/g, " ").slice(0, 300) });
   }
   results.checks.push(entry);
   await save();
   console.log(`${entry.pass ? "PASS" : "FAIL"}  ${name}${entry.error ? "  — " + entry.error : ""}`);
-  if (/rate limit/i.test(JSON.stringify(entry))) throw new Error("Studio RPC rate limit reached; stopping without retrying");
-  await new Promise((r) => setTimeout(r, PAUSE_MS));
+  if (/rate limit|\b429\b/i.test(JSON.stringify(entry))) throw new Error("Studio RPC rate limit reached; stopping without retrying");
+  await sleep(PAUSE_MS);
   return entry;
 }
 
@@ -159,6 +117,7 @@ const children = [];
 function startGateway(port, gatewayKey) {
   const env = { ...process.env, PORT: String(port), CONTRACT_ADDRESS: CONTRACT, RPC_URL, GATEWAY_ID: `http://127.0.0.1:${port}` };
   delete env.OWNER_PRIVATE_KEY; // the gateway never sees the owner key
+  delete env.PRIVATE_KEY;
   delete env.GATEWAY_PRIVATE_KEY;
   if (gatewayKey) env.GATEWAY_PRIVATE_KEY = gatewayKey;
   const child = spawn(process.execPath, [path.join(ROOT, "gateway", "server.js")], { env, stdio: ["ignore", "pipe", "pipe"] });
@@ -169,7 +128,7 @@ function startGateway(port, gatewayKey) {
 async function waitUp(port) {
   for (let i = 0; i < 60; i += 1) {
     try { if ((await get(port, "/health")).status === 200) return; } catch { /* not yet */ }
-    await new Promise((r) => setTimeout(r, 500));
+    await sleep(500);
   }
   throw new Error(`gateway on ${port} did not start`);
 }
@@ -177,107 +136,175 @@ const stopAll = () => { for (const c of children) c.kill("SIGTERM"); };
 process.on("exit", stopAll);
 
 try {
-  console.log(`Mode: ${results.mode}`);
-  console.log(`Gateway ${gatewayAddress} · buyer ${signer.buyer.address}`);
+  const config = await readJson(reader, CONTRACT, "get_config");
+  results.disputeWindowSeconds = config.dispute_window_seconds;
+  console.log(`Contract ${CONTRACT} · window ${config.dispute_window_seconds}s · gateway ${A.gateway} · buyer ${A.buyer}`);
 
-  // ---- setup: fund throwaway accounts, register the gateway, buy access
-  await fund(gatewayAddress, 10);
-  await fund(signer.buyer.address, 10);
-  if (!REHEARSAL) {
-    const owner = clientFor(OWNER_KEY);
-    await write(owner, "set_gateway (owner)", "set_gateway", [addr(gatewayAddress)]);
-  }
-  const buyCreditsTx = await write(buyerClient, "buy_credits(2, 2) (buyer)", "buy_credits", [METERED, 2], 200000000000000000n);
-  await write(buyerClient, "buy_access(1) (buyer)", "buy_access", [PAYWALL], 1000000000000000000n);
-  results.creditsAfterPurchase = (await access(signer.buyer.address, METERED)).calls_left;
+  // ---------------------------------------------------------------- setup
+  for (const who of ["gateway", "buyer", "attacker", "seller"]) { await fund(A[who], 10); await sleep(2500); }
+  await tx("set_gateway (owner)", C.owner, "set_gateway", [addr(A.gateway)]);
+  // A second seller lists a source that does NOT match its description: the
+  // refund demo. (Listings #1-#3 stay honest.)
+  await tx("create_listing #4 (second seller, wrong source on purpose)", C.seller, "create_listing", [
+    "Gold Spot Price in IDR",
+    "Daily gold spot price per gram in Indonesian rupiah (IDR) with the 24h change, as JSON.",
+    "https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.8&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+    1, TENTH,
+  ]);
+  const BAD = (await readJson(reader, CONTRACT, "get_config")).listings;
+  results.badListingId = BAD;
+  await tx("buy_access(1) 1 GEN (buyer)", C.buyer, "buy_access", [PAYWALL], 10n * TENTH);
+  await tx("buy_credits(2, 3) 0.3 GEN (buyer)", C.buyer, "buy_credits", [METERED, 3], 3n * TENTH);
+  await tx(`buy_credits(${BAD}, 4) 0.4 GEN (buyer)`, C.buyer, "buy_credits", [BAD, 4], 4n * TENTH);
+
+  // ------------------------------------------- 1. escrow: dispute window
+  await check("escrow: seller withdraw inside the dispute window", "refused; 1.3 GEN stays held, nothing withdrawable", async () => {
+    const before = await escrow(A.owner);
+    const r = await writeExpectingRefusal(C.owner, CONTRACT, "withdraw", []);
+    results.transactions["withdraw inside the window (owner/seller) — must be refused"] = r;
+    const after = await escrow(A.owner);
+    return { escrowBefore: before, refusal: r, escrowAfter: after,
+      pass: r.refused && r.simulationRefused && before.withdrawable_now === 0 && after.held === before.held && BigInt(after.held) >= 13n * TENTH };
+  });
+
+  // ---------------------------------------------------- 2. call tickets
+  const s = { m1: newSecret(), m2: newSecret(), p1: newSecret(), b1: newSecret(), b2: newSecret(), b3: newSecret(), atk: newSecret() };
+  await tx("reserve_calls(2, 2 commitments) (buyer)", C.buyer, "reserve_calls", [METERED, `${s.m1.c},${s.m2.c}`]);
+  await tx("reserve_calls(1, 1 commitment) (buyer, paywall)", C.buyer, "reserve_calls", [PAYWALL, s.p1.c]);
+  await tx(`reserve_calls(${BAD}, 3 commitments) (buyer)`, C.buyer, "reserve_calls", [BAD, `${s.b1.c},${s.b2.c},${s.b3.c}`]);
+  const T = {};
+  for (const k of ["m1", "m2", "p1", "b1", "b2", "b3"]) { T[k] = await ticketId(A.buyer, s[k].c); await sleep(2500); }
+  results.tickets = T;
   await save();
+
+  await check("tickets: reservation deducted the calls on-chain", "listing #2: 3 credits -> 1 left, 2 open tickets", async () => {
+    const rec = await access(A.buyer, METERED);
+    return { access: { calls_left: rec.calls_left, open_tickets: rec.open_tickets }, pass: rec.calls_left === 1 && rec.open_tickets === 2 && T.m1 > 0 && T.m2 > 0 };
+  });
 
   startGateway(PORTS.registered, keys.gateway);
   startGateway(PORTS.noKey, null);
-  startGateway(PORTS.unregistered, keys.stranger);
   await Promise.all(Object.values(PORTS).map(waitUp));
   const GW = PORTS.registered;
 
-  // ---- 1. no proof / public tx hash only
-  await check("no proof", "402, no data", async () => {
+  await check("no ticket", "402 with the x402 price, no data", async () => {
     const r = await get(GW, `/data/${METERED}`);
     return { ...summary(r), pass: r.status === 402 && !looksLikeData(r) };
   });
-  await check("impersonation: the buyer's real purchase tx hash + the buyer's address, no signature", "402, no data", async () => {
-    const r = await get(GW, `/data/${METERED}`, { "X-Payment": buyCreditsTx, "X-Buyer": signer.buyer.address });
-    return { ...summary(r), presentedTx: buyCreditsTx, pass: r.status === 402 && !looksLikeData(r) };
+  await check("first flow: the buyer's real purchase tx hash + address, no ticket", "402, no data", async () => {
+    const presented = results.transactions["buy_credits(2, 3) 0.3 GEN (buyer)"].tx;
+    const r = await get(GW, `/data/${METERED}`, { "X-Payment": presented, "X-Buyer": A.buyer });
+    return { ...summary(r), presentedTx: presented, pass: r.status === 402 && !looksLikeData(r) };
   });
-  await check("impersonation: challenge for the buyer signed by another key", "401, no data, no credit used", async () => {
-    const before = (await access(signer.buyer.address, METERED)).calls_left;
-    const r = await get(GW, `/data/${METERED}`, await signedHeaders(GW, METERED, signer.buyer, signer.attacker));
-    const after = (await access(signer.buyer.address, METERED)).calls_left;
-    return { ...summary(r), callsLeftBefore: before, callsLeftAfter: after, pass: r.status === 401 && !looksLikeData(r) && before === after };
+  await check("ticket of another buyer: attacker presents the buyer's (public) ticket id with their own secret", "401, no data, ticket still OPEN", async () => {
+    const r = await withTicket(GW, METERED, T.m1, s.atk.s);
+    const t = await ticket(T.m1);
+    return { ...summary(r), ticketId: T.m1, ticketStateAfter: t.state, pass: r.status === 401 && !looksLikeData(r) && t.state === "OPEN" };
   });
-
-  // ---- 2. failed consumption paths (credits must stay untouched)
-  await check("missing gateway key: metered request to a gateway without a key", "503, no data, no credit used", async () => {
-    const before = (await access(signer.buyer.address, METERED)).calls_left;
-    const r = await get(PORTS.noKey, `/data/${METERED}`, await signedHeaders(PORTS.noKey, METERED, signer.buyer));
-    const after = (await access(signer.buyer.address, METERED)).calls_left;
-    return { ...summary(r), callsLeftBefore: before, callsLeftAfter: after, pass: r.status === 503 && !looksLikeData(r) && before === after };
+  await check("ticket of another buyer: attacker with no credits tries to reserve a ticket", "refused by the contract", async () => {
+    const r = await writeExpectingRefusal(C.attacker, CONTRACT, "reserve_calls", [METERED, s.atk.c]);
+    results.transactions["reserve_calls(2) by the attacker — must be refused"] = r;
+    const found = await ticketId(A.attacker, s.atk.c);
+    return { refusal: r, attackerTicket: found, pass: r.refused && r.simulationRefused && found === 0 };
   });
-  await check("failed consumption: gateway key that the contract does not recognise", "502, no data, no credit used", async () => {
-    const before = (await access(signer.buyer.address, METERED)).calls_left;
-    const r = await get(PORTS.unregistered, `/data/${METERED}`, await signedHeaders(PORTS.unregistered, METERED, signer.buyer));
-    const after = (await access(signer.buyer.address, METERED)).calls_left;
-    return { ...summary(r), callsLeftBefore: before, callsLeftAfter: after, pass: r.status === 502 && !looksLikeData(r) && before === after };
+  await check("gateway without a key", "503, no data, ticket still OPEN", async () => {
+    const r = await withTicket(PORTS.noKey, METERED, T.m1, s.m1.s);
+    const t = await ticket(T.m1);
+    return { ...summary(r), ticketStateAfter: t.state, pass: r.status === 503 && !looksLikeData(r) && t.state === "OPEN" };
   });
-
-  // ---- 3. signed request: served only after finalized consumption; replay rejected
-  let firstProof = null;
-  const served = await check("signed request #1 (metered)", REHEARSAL ? "rehearsal: gateway unregistered -> 502, no data" : "200 with data, consumption FINALIZED, credits 2 -> 1", async () => {
-    const before = (await access(signer.buyer.address, METERED)).calls_left;
-    firstProof = await signedHeaders(GW, METERED, signer.buyer);
-    const r = await get(GW, `/data/${METERED}`, firstProof);
-    const after = (await access(signer.buyer.address, METERED)).calls_left;
-    const s = summary(r);
-    const consumption = s.consumptionTx ? await txInfo(reader, s.consumptionTx) : null;
-    const pass = REHEARSAL
-      ? r.status === 502 && !looksLikeData(r) && before === after
-      : looksLikeData(r) && before === 2 && after === 1 && consumption && consumption.status === "FINALIZED" && consumption.execution === "FINISHED_WITH_RETURN";
-    return { ...s, callsLeftBefore: before, callsLeftAfter: after, consumption, pass };
+  await check("ticket request #1 (metered)", "200 with data only after consume_ticket is FINALIZED; ticket CONSUMED", async () => {
+    const r = await withTicket(GW, METERED, T.m1, s.m1.s);
+    const sum = summary(r);
+    const consumption = sum.consumptionTx ? await txInfo(reader, sum.consumptionTx) : null;
+    const t = await ticket(T.m1);
+    return { ...sum, ticketId: T.m1, consumption, ticketStateAfter: t.state,
+      pass: looksLikeData(r) && consumption && consumption.status === "FINALIZED" && consumption.execution === "FINISHED_WITH_RETURN" && t.state === "CONSUMED" };
   });
-  await check("replay: the same nonce and signature again", "401, no data, no credit used", async () => {
-    const before = (await access(signer.buyer.address, METERED)).calls_left;
-    const r = await get(GW, `/data/${METERED}`, firstProof);
-    const after = (await access(signer.buyer.address, METERED)).calls_left;
-    return { ...summary(r), callsLeftBefore: before, callsLeftAfter: after, pass: r.status === 401 && !looksLikeData(r) && before === after };
+  await check("replay: the same ticket and secret again", "401, no data", async () => {
+    const r = await withTicket(GW, METERED, T.m1, s.m1.s);
+    return { ...summary(r), ticketId: T.m1, pass: r.status === 401 && !looksLikeData(r) };
   });
-
-  // ---- 4. two concurrent signed requests, one credit left
-  await check("concurrent: two signed requests with 1 credit left", REHEARSAL ? "rehearsal: neither served" : "exactly one served, credits end at 0", async () => {
-    const before = (await access(signer.buyer.address, METERED)).calls_left;
-    const [h1, h2] = [await signedHeaders(GW, METERED, signer.buyer), await signedHeaders(GW, METERED, signer.buyer)];
-    const rs = await Promise.all([get(GW, `/data/${METERED}`, h1), get(GW, `/data/${METERED}`, h2)]);
-    const after = (await access(signer.buyer.address, METERED)).calls_left;
-    const servedCount = rs.filter(looksLikeData).length;
-    const pass = REHEARSAL ? servedCount === 0 && before === after : before === 1 && servedCount === 1 && after === 0;
-    return { requests: rs.map(summary), callsLeftBefore: before, callsLeftAfter: after, served: servedCount, pass };
+  await check("replay on-chain: consume_ticket for the consumed ticket sent directly by the gateway account", "refused by the contract", async () => {
+    const r = await writeExpectingRefusal(C.gateway, CONTRACT, "consume_ticket", [T.m1, s.m1.s]);
+    results.transactions["consume_ticket replay (gateway account) — must be refused"] = r;
+    return { refusal: r, pass: r.refused && r.simulationRefused };
   });
-  await check("no credits left: signed request", "402, no data", async () => {
-    if (REHEARSAL) return { skipped: "rehearsal: credits were never consumed", pass: true };
-    const r = await get(GW, `/data/${METERED}`, await signedHeaders(GW, METERED, signer.buyer));
-    const after = (await access(signer.buyer.address, METERED)).calls_left;
-    return { ...summary(r), callsLeftAfter: after, pass: r.status === 402 && !looksLikeData(r) && after === 0 };
+  await check("concurrent: 3 simultaneous requests with ONE reserved ticket", "exactly one served; 1 unreserved credit untouched", async () => {
+    const rs = await Promise.all([1, 2, 3].map(() => withTicket(GW, METERED, T.m2, s.m2.s)));
+    const rec = await access(A.buyer, METERED);
+    const served = rs.filter(looksLikeData).length;
+    return { requests: rs.map(summary), served, access: { calls_left: rec.calls_left, open_tickets: rec.open_tickets, consumed: rec.consumed },
+      pass: served === 1 && rec.calls_left === 1 && rec.open_tickets === 0 && rec.consumed === 2 };
+  });
+  await check("paywall-once: free ticket on listing #1", "200 with data after a FINALIZED consumption; access still unlimited", async () => {
+    const r = await withTicket(GW, PAYWALL, T.p1, s.p1.s);
+    const sum = summary(r);
+    const consumption = sum.consumptionTx ? await txInfo(reader, sum.consumptionTx) : null;
+    const rec = await access(A.buyer, PAYWALL);
+    return { ...sum, consumption, unlimitedAfter: rec.unlimited, pass: looksLikeData(r) && consumption && consumption.status === "FINALIZED" && rec.unlimited === true };
   });
 
-  // ---- 5. paywall listing with the signed flow
-  await check("paywall listing #1: signed request", "200 with data, nothing consumed", async () => {
-    const r = await get(GW, `/data/${PAYWALL}`, await signedHeaders(GW, PAYWALL, signer.buyer));
-    return { ...summary(r), pass: looksLikeData(r) && !r.headers["x-gen402-consumption"] };
+  // ------------------------- 3. refund of the unused portion + frozen escrow
+  await check(`bad listing #${BAD}: one of the 3 reserved calls is consumed`, "200 (the gateway serves what the seller's URL returns)", async () => {
+    const r = await withTicket(GW, BAD, T.b1, s.b1.s);
+    const sum = summary(r);
+    const consumption = sum.consumptionTx ? await txInfo(reader, sum.consumptionTx) : null;
+    return { ...sum, consumption, pass: looksLikeData(r) && consumption && consumption.status === "FINALIZED" };
   });
-  await check("paywall listing #1: attacker signs their own challenge (no purchase)", "402, no data", async () => {
-    const r = await get(GW, `/data/${PAYWALL}`, await signedHeaders(GW, PAYWALL, signer.attacker));
-    return { ...summary(r), pass: r.status === 402 && !looksLikeData(r) };
+  await tx(`verify_delivery(${BAD}) (buyer pays the fee)`, C.buyer, "verify_delivery", [BAD]);
+  const badVerdict = JSON.parse(await read(reader, CONTRACT, "get_verdict", [BAD]));
+  await check(`verify_delivery(${BAD})`, "validators agree on MISMATCH or UNREACHABLE", async () => (
+    { verdict: badVerdict.verdict, confidence: badVerdict.confidence, reason: String(badVerdict.reason).slice(0, 200), pass: ["MISMATCH", "UNREACHABLE"].includes(badVerdict.verdict) }
+  ));
+  await check("escrow: the seller of the bad listing tries to withdraw before the buyer asks for a refund", "refused; 0.4 GEN frozen by the verdict", async () => {
+    const before = await escrow(A.seller);
+    const r = await writeExpectingRefusal(C.seller, CONTRACT, "withdraw", []);
+    results.transactions["withdraw by the bad listing's seller — must be refused"] = r;
+    const after = await escrow(A.seller);
+    return { escrowBefore: before, refusal: r, escrowAfter: after,
+      pass: r.refused && r.simulationRefused && BigInt(before.frozen_by_verdict) === 4n * TENTH && BigInt(after.held) === 4n * TENTH };
   });
-  void served;
+  await check("partial refund: 4 credits bought, 1 consumed -> refund of the 3 unused (2 open tickets + 1 credit)", "refund 0.3 GEN; seller keeps 0.1 GEN; open tickets voided", async () => {
+    const quoted = String(await read(reader, CONTRACT, "refundable", [addr(A.buyer), BAD]));
+    const info = await write(C.buyer, CONTRACT, "request_refund", [BAD]);
+    results.transactions[`request_refund(${BAD}) (buyer)`] = info;
+    const rec = await access(A.buyer, BAD);
+    const sellerSide = await escrow(A.seller);
+    const t = await ticket(T.b2);
+    return { refundableBefore: quoted, refundTx: info, accessAfter: { calls_left: rec.calls_left, open_tickets: rec.open_tickets, refunded: String(rec.refunded), consumed: rec.consumed },
+      sellerEscrowAfter: sellerSide, openTicketAfter: { id: T.b2, state: t.state, usable: t.usable },
+      pass: BigInt(quoted) === 3n * TENTH && BigInt(rec.refunded) === 3n * TENTH && rec.calls_left === 0 && rec.open_tickets === 0
+        && BigInt(sellerSide.available) === TENTH && BigInt(sellerSide.held) === 0n && t.usable === false };
+  });
+  await check("a ticket voided by the refund", "402, no data", async () => {
+    const r = await withTicket(GW, BAD, T.b2, s.b2.s);
+    return { ...summary(r), ticketId: T.b2, pass: r.status === 402 && !looksLikeData(r) };
+  });
+  await check("second refund request", "refused by the contract (nothing left to refund)", async () => {
+    const r = await writeExpectingRefusal(C.buyer, CONTRACT, "request_refund", [BAD]);
+    results.transactions["request_refund again — must be refused"] = r;
+    return { refusal: r, pass: r.refused && r.simulationRefused };
+  });
+  await check("the bad listing's seller withdraws the price of the one delivered call", "0.1 GEN paid out, nothing left", async () => {
+    const info = await write(C.seller, CONTRACT, "withdraw", []);
+    results.transactions["withdraw 0.1 GEN (bad listing's seller)"] = info;
+    const after = await escrow(A.seller);
+    return { withdrawTx: info, escrowAfter: after, pass: BigInt(after.available) === 0n && BigInt(after.held) === 0n };
+  });
+
+  // -------------------------------- 4. MATCH verdict releases escrow early
+  await tx("verify_delivery(1) (buyer pays the fee)", C.buyer, "verify_delivery", [PAYWALL]);
+  const goodVerdict = JSON.parse(await read(reader, CONTRACT, "get_verdict", [PAYWALL]));
+  await check("escrow: MATCH verdict on listing #1 releases that purchase before the window ends", "seller withdraws exactly 1 GEN; listing #2's 0.3 GEN stays held", async () => {
+    const before = await escrow(A.owner);
+    const info = await write(C.owner, CONTRACT, "withdraw", []);
+    results.transactions["withdraw after MATCH on listing #1 (owner/seller)"] = info;
+    const after = await escrow(A.owner);
+    return { verdict: goodVerdict.verdict, confidence: goodVerdict.confidence, escrowBefore: before, withdrawTx: info, escrowAfter: after,
+      pass: goodVerdict.verdict === "MATCH" && BigInt(before.withdrawable_now) === 10n * TENTH && BigInt(before.held) - BigInt(after.held) === 10n * TENTH && BigInt(after.inside_window) >= 3n * TENTH };
+  });
 } catch (e) {
-  results.fatal = String(e && e.message ? e.message : e).slice(0, 400);
+  results.fatal = String(e && e.message ? e.message : e).replace(/\s+/g, " ").slice(0, 400);
   console.error("FATAL:", results.fatal);
 } finally {
   stopAll();

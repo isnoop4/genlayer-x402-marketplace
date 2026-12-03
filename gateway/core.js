@@ -1,8 +1,14 @@
 // Gen402 gateway core — the access decision, with every outside dependency
 // injected so it can be tested without a network (see tests/gateway.test.mjs).
 //
-// Milestone 1: the gateway keeps NO proof state of its own. What unlocks a
-// paid request is a call ticket in the contract:
+// Milestone 2: every listing names its own gateway account on-chain, and the
+// contract lets only that account consume the listing's tickets. A gateway
+// therefore serves only the listings that name its own account; for any other
+// listing it answers 421 and points at the listing's gateway. It never takes a
+// ticket or a secret for a listing it cannot consume.
+//
+// The gateway keeps NO proof state of its own. What unlocks a paid request is
+// a call ticket in the contract:
 //
 //   1. The buyer reserves calls on-chain, from the buyer account:
 //      reserve_calls(listing, sha256(secret)). The contract takes the calls
@@ -27,6 +33,22 @@ import { createHash } from "node:crypto";
 const TICKET_RE = /^[1-9][0-9]{0,17}$/;
 const SECRET_RE = /^(0x)?[0-9a-fA-F]{64}$/;
 const TX_HASH_RE = /^0x[0-9a-fA-F]{64}$/;
+const ADDRESS_RE = /^[0-9a-f]{40}$/;
+
+// "0xAbC..." / "abc..." / null -> 40 lower-case hex, or null if not an address.
+export function addressKey(value) {
+  if (typeof value !== "string") return null;
+  const clean = value.trim().replace(/^0x/i, "").toLowerCase();
+  return ADDRESS_RE.test(clean) ? clean : null;
+}
+
+// http(s) origin a listing publishes for its gateway, or null.
+export function publicGatewayUrl(value) {
+  if (typeof value !== "string" || value === "") return null;
+  let u;
+  try { u = new URL(value); } catch { return null; }
+  return u.protocol === "http:" || u.protocol === "https:" ? value : null;
+}
 
 // Reasons can carry upstream / RPC error text. Make them safe to put in an
 // HTTP header: one line of printable ASCII, capped.
@@ -64,6 +86,9 @@ export function isPublicHttpUrl(value) {
 }
 
 export function x402Body({ listing, contract, chainId, gatewayId }) {
+  const gatewayAccount = addressKey(listing.gateway);
+  const windowSeconds = Number.isSafeInteger(Number(listing.dispute_window)) && Number(listing.dispute_window) > 0
+    ? Number(listing.dispute_window) : null;
   return {
     x402Version: 1,
     error: "Payment Required",
@@ -81,9 +106,11 @@ export function x402Body({ listing, contract, chainId, gatewayId }) {
           contract,
           listingId: listing.id,
           model: listing.model_name || ["paywall", "metered", "subscription"][listing.model],
-          gateway: gatewayId,
+          gateway: publicGatewayUrl(listing.gateway_url) || gatewayId,
+          gatewayAccount: gatewayAccount ? `0x${gatewayAccount}` : null,
+          disputeWindowSeconds: windowSeconds,
           howToPay:
-            "Call buy_access(listingId) for paywall/subscription or buy_credits(listingId, credits) for metered, with value = price, and wait for finalization. The payment is held in escrow for the dispute window.",
+            "Call buy_access(listingId) for paywall/subscription or buy_credits(listingId, credits) for metered, with value = price, and wait for finalization. The payment is held in escrow for this listing's dispute window.",
           howToReserve:
             "Make a random 32-byte secret, call reserve_calls(listingId, sha256(secret) as 64 hex) from the buyer account (several commitments, comma-separated, reserve several calls), and wait for finalization. The call returns the ticket ids.",
           howToRequest:
@@ -105,6 +132,9 @@ export function createGateway(deps) {
     chain,
     fetchUpstream, // (url) => { ok, status, body }
     demoMode = false,
+    // () => this gateway's own account ("0x..."), or null when it has no key.
+    // When it is known, a listing that names another gateway is not served.
+    gatewayAddress = () => null,
   } = deps;
 
   const locks = new Map(); // "<ticket id>" -> tail promise
@@ -205,10 +235,35 @@ export function createGateway(deps) {
     return { status: 200, headers, raw: upstream.body };
   }
 
+  // Does this listing name this gateway? { ok } or { ok: false, response }.
+  async function ownership(listing) {
+    if (demoMode) return { ok: true };
+    let own;
+    try { own = addressKey(await gatewayAddress()); } catch (e) {
+      return { ok: false, response: refuse(502, `this gateway's own account could not be read: ${short(e)}`) };
+    }
+    if (!own) return { ok: true }; // no key: 402 still answers, tickets are refused below with 503
+    const named = addressKey(listing.gateway);
+    if (!named) {
+      return { ok: false, response: refuse(502, "this listing names no gateway account on-chain; nothing is served and no ticket is consumed") };
+    }
+    if (named === own) return { ok: true };
+    const where = publicGatewayUrl(listing.gateway_url);
+    const reason = `listing ${Number(listing.id)} is served by gateway 0x${named}, not by this gateway (0x${own}); the contract lets only that account consume its tickets`
+      + (where ? `; ask ${where}` : "");
+    const response = refuse(421, reason);
+    response.body.listingGateway = { account: `0x${named}`, url: where };
+    response.body.thisGateway = `0x${own}`;
+    return { ok: false, response };
+  }
+
   async function handleData({ listing, headers }) {
     const h = headers || {};
     const ticket = h["x-ticket"];
     const secret = h["x-ticket-secret"];
+    // Before anything else: a secret sent to the wrong gateway is never used.
+    const mine = await ownership(listing);
+    if (!mine.ok) return mine.response;
     if (!ticket && !secret) {
       const tx = h["x-payment"];
       if (tx || h["x-buyer"] || h["x-signature"]) {
@@ -229,6 +284,7 @@ export function createGateway(deps) {
 
   return {
     handleData,
+    servesListing: async (listing) => (await ownership(listing)).ok,
     // test / health visibility only
     _activeLocks: () => locks.size,
   };

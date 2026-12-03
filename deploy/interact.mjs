@@ -14,7 +14,8 @@
 //   verify <listing>              verify_delivery (validators fetch the source, LLM verdict)
 //   refund <listing>              request_refund (needs a MISMATCH / UNREACHABLE verdict)
 //   withdraw                      seller payout of everything out of dispute
-//   set-gateway <0x address>      owner only
+//   set-gateway <listing id> <0x address> [url]   seller of the listing only
+//   set-window <listing id> <seconds>             seller of the listing only
 //
 // The key is read from the environment only and never printed or written.
 import { accountOf, addr, clientFor, read, readJson, requireContract, requireKey, write } from "./lib.mjs";
@@ -23,7 +24,7 @@ const CONTRACT = requireContract();
 const key = requireKey("PRIVATE_KEY");
 const client = clientFor(key);
 const me = accountOf(key).address;
-const [command = "state", a1, a2] = process.argv.slice(2);
+const [command = "state", a1, a2, a3] = process.argv.slice(2);
 const id = () => { const n = Number(a1); if (!Number.isInteger(n) || n < 1) { console.error("give a positive integer id"); process.exit(2); } return n; };
 const show = (label, value) => console.log(label, typeof value === "string" ? value : JSON.stringify(value, null, 2));
 const done = (r) => console.log(`${r.tx}  ${r.status} / ${r.consensus} / ${r.execution}`);
@@ -75,10 +76,17 @@ switch (command) {
     show("escrow after:", await readJson(client, CONTRACT, "seller_escrow", [addr(me)]));
     break;
   case "set-gateway":
-    if (!/^0x[0-9a-fA-F]{40}$/.test(a1 || "")) { console.error("usage: set-gateway <0x address>"); process.exit(2); }
-    done(await write(client, CONTRACT, "set_gateway", [addr(a1)]));
-    show("config:", await readJson(client, CONTRACT, "get_config"));
+    if (!/^0x[0-9a-fA-F]{40}$/.test(a2 || "")) { console.error("usage: set-gateway <listing id> <0x address> [public url]"); process.exit(2); }
+    done(await write(client, CONTRACT, "set_listing_gateway", [id(), addr(a2), a3 || ""]));
+    show(`listing #${id()}:`, await readJson(client, CONTRACT, "get_listing", [id()]));
     break;
+  case "set-window": {
+    const seconds = Number(a2);
+    if (!Number.isInteger(seconds) || seconds < 3600 || seconds > 2592000) { console.error("usage: set-window <listing id> <seconds, 3600 .. 2592000>"); process.exit(2); }
+    done(await write(client, CONTRACT, "set_listing_window", [id(), seconds]));
+    show(`listing #${id()}:`, await readJson(client, CONTRACT, "get_listing", [id()]));
+    break;
+  }
   default:
     console.error(`unknown command: ${command}`);
     process.exit(2);

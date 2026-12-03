@@ -15,7 +15,7 @@ export const toAddr = (hex) => new CalldataAddress(hexToBytes(hex));
 
 const OK_CONSENSUS = new Set(["MAJORITY_AGREE", "AGREE"]);
 // Contract messages that mean "this ticket can never be consumed (again)".
-const REJECT_RE = /already consumed|not open|voided by a refund|Wrong ticket secret|Ticket not found/i;
+const REJECT_RE = /already consumed|not open|voided by a refund|Wrong ticket secret|Ticket not found|Only the gateway of this listing/i;
 
 export async function createStudionetChain({ rpcUrl, contractAddress, gatewayPrivateKey, finalizeRetries = 100, finalizeIntervalMs = 6000, log = () => {} }) {
   const sdk = await import("genlayer-js");
@@ -79,8 +79,9 @@ export async function createStudionetChain({ rpcUrl, contractAddress, gatewayPri
       if (!account) return { finalized: false, success: false, reason: "no gateway key configured" };
       const args = [ticketId, secretHex];
       // Studio simulates this exact call first. If the simulation fails the
-      // call would revert (ticket consumed, voided, wrong secret, gateway not
-      // registered), so nothing is sent and nothing is released.
+      // call would revert (ticket consumed, voided, wrong secret, or this
+      // account is not the gateway the listing names), so nothing is sent and
+      // nothing is released.
       let fees;
       try {
         fees = await feesFor("consume_ticket", args);

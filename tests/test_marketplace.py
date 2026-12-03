@@ -1,4 +1,4 @@
-"""Direct-mode tests for Gen402 Milestone 1 (no server, no network).
+"""Direct-mode tests for Gen402 Milestone 2 (no server, no network).
 
 Run:  .venv/bin/python -m pytest tests/test_marketplace.py -v
 Web + LLM calls are mocked by gltest's VMContext.
@@ -69,21 +69,29 @@ def env():
     return vm, seller, buyer, other, gateway
 
 
+ZERO = bytes(20)
+GATEWAY_URL = "https://gateway.example.org"
+
+
 def _deploy(vm, seller, gateway=None, window=WINDOW):
+    """Deploy; listings created through _create() use this gateway and window."""
     vm.sender = seller
-    contract = deploy_contract(CONTRACT, vm, window)
+    contract = deploy_contract(CONTRACT, vm)
     warp(vm, T0)
-    if gateway is not None:
-        contract.set_gateway(gateway)
+    vm.listing_gateway = gateway
+    vm.listing_window = window
     return contract
 
 
-def _create(contract, sender, vm, model=0, price=ONE_GEN, url=BTC_URL):
+def _create(contract, sender, vm, model=0, price=ONE_GEN, url=BTC_URL, gateway=None, window=None):
     vm.sender = sender
+    if gateway is None:
+        gateway = vm.listing_gateway if vm.listing_gateway is not None else ZERO
     return contract.create_listing(
         "BTC Price Snapshot",
         "Live Bitcoin price in USD from the CoinGecko public API.",
-        url, model, price,
+        url, model, price, gateway, GATEWAY_URL,
+        vm.listing_window if window is None else window,
     )
 
 
@@ -128,23 +136,40 @@ def test_create_and_list(env):
         assert contract.listing_count() == 1
         listings = json.loads(contract.list_listings())
         assert listings[0]["title"] == "BTC Price Snapshot"
+        assert listings[0]["dispute_window"] == WINDOW
+        assert listings[0]["gateway"] == hex_of(seller), "zero address means the seller serves the listing"
+        assert listings[0]["gateway_url"] == GATEWAY_URL
         cfg = json.loads(contract.get_config())
-        assert cfg["dispute_window_seconds"] == WINDOW
-        assert cfg["version"] == "milestone-1"
+        assert cfg["version"] == "milestone-2"
+        assert cfg["admin"] == "none" and cfg["deployer"] == hex_of(seller)
 
 
 def test_create_listing_validation_and_window_bounds(env):
     vm, seller, *_ = env
     with vm.activate():
         contract = _deploy(vm, seller)
-        with pytest.raises(Exception):
-            contract.create_listing("x", "too short title", BTC_URL, 0, ONE_GEN)
-        with pytest.raises(Exception):
-            contract.create_listing("Valid Title", "Valid description here.", "ftp://bad", 0, ONE_GEN)
-        with pytest.raises(Exception):
-            contract.create_listing("Valid Title", "Valid description here.", BTC_URL, 9, ONE_GEN)
-        with pytest.raises(Exception):
-            deploy_contract(CONTRACT, vm, 5)
+        good = ("Valid Title", "Valid description here.", BTC_URL, 0, ONE_GEN, ZERO, "", WINDOW)
+        def bad(index, value):
+            args = list(good)
+            args[index] = value
+            with pytest.raises(Exception):
+                contract.create_listing(*args)
+        bad(0, "x")
+        bad(2, "ftp://bad")
+        bad(3, 9)
+        bad(4, 0)
+        bad(6, "javascript:alert(1)")
+        bad(6, "https://gate way.example")
+        bad(6, "https://x.example/" + "a" * 200)
+        bad(7, 3599)                                  # below 1 hour
+        bad(7, 30 * 86400 + 1)                        # above 30 days
+        assert contract.create_listing(*good) == 1
+        # 0 means the default window of 24 hours; the bounds themselves are accepted.
+        assert contract.create_listing(*good[:7], 0) == 2
+        assert contract.create_listing(*good[:7], 3600) == 3
+        assert contract.create_listing(*good[:7], 30 * 86400) == 4
+        windows = [l["dispute_window"] for l in json.loads(contract.list_listings())]
+        assert windows == [WINDOW, 86400, 3600, 30 * 86400]
 
 
 def test_payment_must_be_exact(env):
@@ -358,7 +383,7 @@ def test_ticket_of_another_buyer_rejected(env):
             _consume(contract, vm, gateway, ticket, 8)
         for sender in (other, buyer, seller):
             vm.sender = sender
-            with pytest.raises(Exception, match="Only the registered gateway"):
+            with pytest.raises(Exception, match="Only the gateway of this listing"):
                 contract.consume_ticket(ticket, sec_hex(7))
         vm.sender = other
         with pytest.raises(Exception, match="Only the buyer"):
@@ -511,13 +536,249 @@ def test_verify_delivery_records_verdict_with_time(env):
         assert vm.run_validator(leader_result={"verdict": "MISMATCH", "confidence": 85, "reason": "x"}) is False
 
 
-def test_set_gateway_owner_only(env):
+# ------------------------------------------- milestone 2: per-listing gateway
+def test_only_the_listings_own_gateway_can_consume(env):
+    """FOCUSED: a wrong gateway is rejected — the seller, the deployer and the
+    gateway of ANOTHER listing included."""
+    vm, seller, buyer, other, gateway = env
+    price = ONE_GEN // 10
+    with vm.activate():
+        contract = _deploy(vm, seller)
+        _create(contract, seller, vm, model=1, price=price, gateway=gateway)      # listing 1 -> gateway
+        _create(contract, other, vm, model=1, price=price, gateway=other)         # listing 2 -> other
+        _buy_credits(contract, vm, buyer, 1, 2, price)
+        _buy_credits(contract, vm, buyer, 2, 1, price)
+        (t1,) = _reserve(contract, vm, buyer, 1, [1])
+        (t2,) = _reserve(contract, vm, buyer, 2, [2])
+        for wrong in (seller, other, buyer):
+            with pytest.raises(Exception, match="Only the gateway of this listing"):
+                _consume(contract, vm, wrong, t1, 1)
+        with pytest.raises(Exception, match="Only the gateway of this listing"):
+            _consume(contract, vm, gateway, t2, 2)       # right key, wrong listing
+        assert json.loads(contract.get_ticket(t1))["state"] == "OPEN"
+        _consume(contract, vm, gateway, t1, 1)
+        _consume(contract, vm, other, t2, 2)
+        assert json.loads(contract.get_ticket(t1))["state"] == "CONSUMED"
+        assert json.loads(contract.get_ticket(t2))["state"] == "CONSUMED"
+
+
+def test_zero_gateway_means_the_seller_serves(env):
     vm, seller, buyer, other, gateway = env
     with vm.activate():
         contract = _deploy(vm, seller)
-        vm.sender = buyer
-        with pytest.raises(Exception):
-            contract.set_gateway(buyer)
+        _create(contract, seller, vm, model=0, gateway=ZERO)
+        _buy_access(contract, vm, buyer, 1, ONE_GEN)
+        (t,) = _reserve(contract, vm, buyer, 1, [5])
+        with pytest.raises(Exception, match="Only the gateway of this listing"):
+            _consume(contract, vm, gateway, t, 5)
+        _consume(contract, vm, seller, t, 5)
+
+
+def test_gateway_update_is_seller_only_and_takes_effect_for_tickets(env):
+    """FOCUSED: seller update rules for the gateway."""
+    vm, seller, buyer, other, gateway = env
+    price = ONE_GEN // 10
+    with vm.activate():
+        contract = _deploy(vm, seller, gateway)
+        _create(contract, seller, vm, model=1, price=price)
+        _buy_credits(contract, vm, buyer, 1, 2, price)
+        t1, t2 = _reserve(contract, vm, buyer, 1, [1, 2])
+        for stranger in (buyer, other, gateway):
+            vm.sender = stranger
+            with pytest.raises(Exception, match="Only the seller"):
+                contract.set_listing_gateway(1, other, GATEWAY_URL)
         vm.sender = seller
-        contract.set_gateway(gateway)
-        assert json.loads(contract.get_config())["gateway"] == hex_of(gateway)
+        with pytest.raises(Exception, match="Nothing to change"):
+            contract.set_listing_gateway(1, gateway, GATEWAY_URL)
+        with pytest.raises(Exception):
+            contract.set_listing_gateway(1, other, "ftp://nope")
+        out = json.loads(contract.set_listing_gateway(1, other, "https://new.example.org"))
+        assert out["dispute_clock_restarted"] is True
+        listing = json.loads(contract.get_listing(1))
+        assert listing["gateway"] == hex_of(other) and listing["gateway_url"] == "https://new.example.org"
+        # Open tickets stay valid, but only the new gateway can consume them.
+        with pytest.raises(Exception, match="Only the gateway of this listing"):
+            _consume(contract, vm, gateway, t1, 1)
+        _consume(contract, vm, other, t1, 1)
+        # The buyer can always take a reserved call back.
+        vm.sender = buyer
+        assert contract.release_ticket(t2) == 1
+
+
+def test_gateway_change_restarts_the_dispute_clock_of_held_payments(env):
+    """FOCUSED: a seller cannot escape a buyer's window by changing the gateway;
+    the change can only lengthen it."""
+    vm, seller, buyer, other, gateway = env
+    with vm.activate():
+        contract = _deploy(vm, seller, gateway)
+        _create(contract, seller, vm, model=0)
+        _buy_access(contract, vm, buyer, 1, ONE_GEN)                 # T0
+        warp(vm, "2026-12-01T01:00:00Z")
+        assert _verify(contract, vm, other, 1, "MATCH") == "MATCH"   # would release early
+        warp(vm, "2026-12-01T02:00:00Z")
+        vm.sender = seller
+        contract.set_listing_gateway(1, other, GATEWAY_URL)          # clock restarts at 02:00
+        with pytest.raises(Exception, match="held in escrow"):
+            contract.withdraw()                                      # the old MATCH no longer releases
+        escrow = json.loads(contract.seller_escrow(seller))
+        assert escrow["inside_window"] == ONE_GEN
+        assert escrow["next_release_at"] == 1796090400 + WINDOW      # 02:00 + 24 h
+        warp(vm, T_AFTER)                                            # past the ORIGINAL window
+        vm.sender = seller
+        with pytest.raises(Exception, match="held in escrow"):
+            contract.withdraw()
+        warp(vm, "2026-12-02T02:00:01Z")                             # a full window after the change
+        vm.sender = seller
+        assert contract.withdraw() == ONE_GEN
+
+
+def test_match_after_a_gateway_change_releases_and_url_only_change_restarts_nothing(env):
+    vm, seller, buyer, other, gateway = env
+    with vm.activate():
+        contract = _deploy(vm, seller, gateway)
+        _create(contract, seller, vm, model=0)
+        _buy_access(contract, vm, buyer, 1, ONE_GEN)
+        warp(vm, "2026-12-01T01:00:00Z")
+        vm.sender = seller
+        out = json.loads(contract.set_listing_gateway(1, gateway, "https://moved.example.org"))
+        assert out["dispute_clock_restarted"] is False
+        assert json.loads(contract.get_listing(1))["gateway_changed_at"] == 0
+        contract.set_listing_gateway(1, other, "https://moved.example.org")
+        warp(vm, "2026-12-01T03:00:00Z")
+        assert _verify(contract, vm, other, 1, "MATCH") == "MATCH"   # recorded after the change
+        vm.sender = seller
+        assert contract.withdraw() == ONE_GEN
+
+
+def test_refund_still_works_after_a_gateway_change(env):
+    vm, seller, buyer, other, gateway = env
+    with vm.activate():
+        contract = _deploy(vm, seller, gateway)
+        _create(contract, seller, vm, model=0)
+        _buy_access(contract, vm, buyer, 1, ONE_GEN)
+        vm.sender = seller
+        contract.set_listing_gateway(1, other, GATEWAY_URL)
+        _verify(contract, vm, other, 1, "MISMATCH")
+        vm.sender = buyer
+        assert contract.request_refund(1) == ONE_GEN
+        assert vm.external_sends[-1] == ONE_GEN
+
+
+# -------------------------------------------- milestone 2: per-listing window
+def test_each_listing_releases_on_its_own_window(env):
+    """FOCUSED: two listings of one seller, 1 hour and 7 days."""
+    vm, seller, buyer, other, _ = env
+    with vm.activate():
+        contract = _deploy(vm, seller)
+        _create(contract, seller, vm, model=0, window=3600)
+        _create(contract, seller, vm, model=0, window=7 * 86400)
+        _buy_access(contract, vm, buyer, 1, ONE_GEN)
+        _buy_access(contract, vm, buyer, 2, ONE_GEN)
+        assert json.loads(contract.get_purchase(1))["window"] == 3600
+        assert json.loads(contract.get_purchase(2))["window"] == 7 * 86400
+        warp(vm, "2026-12-01T00:59:59Z")
+        vm.sender = seller
+        with pytest.raises(Exception, match="held in escrow"):
+            contract.withdraw()
+        warp(vm, "2026-12-01T01:00:00Z")
+        vm.sender = seller
+        assert contract.withdraw() == ONE_GEN                       # only the 1-hour listing
+        escrow = json.loads(contract.seller_escrow(seller))
+        assert escrow["inside_window"] == ONE_GEN
+        assert escrow["next_release_at"] == 1796083200 + 7 * 86400
+        warp(vm, "2026-12-07T23:59:59Z")
+        vm.sender = seller
+        with pytest.raises(Exception, match="held in escrow"):
+            contract.withdraw()
+        warp(vm, "2026-12-08T00:00:00Z")
+        vm.sender = seller
+        assert contract.withdraw() == ONE_GEN
+
+
+def test_window_update_is_seller_only_and_never_touches_held_payments(env):
+    """FOCUSED: seller update rules for the window. Shortening it does not
+    release an existing payment sooner; lengthening does not hold it longer."""
+    vm, seller, buyer, other, _ = env
+    with vm.activate():
+        contract = _deploy(vm, seller)
+        _create(contract, seller, vm, model=1, price=ONE_GEN, window=86400)
+        _buy_credits(contract, vm, buyer, 1, 1, ONE_GEN)             # purchase 1, bought under 24 h
+        vm.sender = other
+        with pytest.raises(Exception, match="Only the seller"):
+            contract.set_listing_window(1, 3600)
+        vm.sender = seller
+        with pytest.raises(Exception, match="Nothing to change"):
+            contract.set_listing_window(1, 86400)
+        with pytest.raises(Exception):
+            contract.set_listing_window(1, 60)
+        assert contract.set_listing_window(1, 3600) == 3600          # shorten
+        warp(vm, "2026-12-01T02:00:00Z")                             # past 1 h, inside 24 h
+        vm.sender = seller
+        with pytest.raises(Exception, match="held in escrow"):
+            contract.withdraw()
+        _buy_credits(contract, vm, other, 1, 1, ONE_GEN)             # purchase 2, bought under 1 h
+        assert json.loads(contract.get_purchase(1))["window"] == 86400
+        assert json.loads(contract.get_purchase(2))["window"] == 3600
+        vm.sender = seller
+        contract.set_listing_window(1, 30 * 86400)                   # lengthen
+        warp(vm, "2026-12-01T03:00:01Z")
+        vm.sender = seller
+        assert contract.withdraw() == ONE_GEN                        # purchase 2 only
+        assert json.loads(contract.get_purchase(1))["state"] == "HELD"
+        warp(vm, T_AFTER)
+        vm.sender = seller
+        assert contract.withdraw() == ONE_GEN                        # purchase 1 after its own 24 h
+
+
+def test_there_is_no_admin_method(env):
+    vm, seller, *_ = env
+    with vm.activate():
+        contract = _deploy(vm, seller)
+        for name in ("set_gateway", "set_owner", "transfer_ownership", "pause", "set_dispute_window"):
+            assert not hasattr(contract, name), name
+
+
+# ------------------------------------------------ milestone 2: batch views
+def test_batch_views_answer_a_page_in_three_reads(env):
+    vm, seller, buyer, other, gateway = env
+    price = ONE_GEN // 10
+    with vm.activate():
+        contract = _deploy(vm, seller, gateway)
+        _create(contract, seller, vm, model=1, price=price)
+        _create(contract, other, vm, model=0, price=3 * ONE_GEN, gateway=other)
+        _buy_credits(contract, vm, buyer, 1, 3, price)
+        t1, t2 = _reserve(contract, vm, buyer, 1, [1, 2])
+        _consume(contract, vm, gateway, t1, 1)
+        _verify(contract, vm, other, 1, "MISMATCH")
+
+        market = json.loads(contract.market_snapshot())
+        assert [l["id"] for l in market["listings"]] == [1, 2]
+        assert market["listings"][0]["price_wei"] == str(price), "wei amounts are strings"
+        assert market["listings"][0]["verdict"]["verdict"] == "MISMATCH"
+        assert market["listings"][1]["verdict"] is None
+        assert market["contract_balance"] == str(int(contract.contract_balance()))
+        assert [s["seller"] for s in market["sellers"]] == [hex_of(seller), hex_of(other)]
+        assert market["sellers"][0]["escrow"]["frozen_by_verdict"] == str(3 * price)
+        assert market["config"]["purchases"] == 1 and market["config"]["tickets"] == 2
+
+        recent = json.loads(contract.recent_activity(10))
+        assert [t["id"] for t in recent["tickets"]] == [2, 1]
+        assert recent["tickets"][0]["usable"] is True and recent["tickets"][1]["state"] == "CONSUMED"
+        assert recent["purchases"][0]["amount"] == str(3 * price)
+        assert recent["purchases"][0]["release_due"] == 1796083200 + WINDOW
+        assert len(json.loads(contract.recent_activity(0))["tickets"]) == 1
+        assert len(json.loads(contract.recent_activity(999))["tickets"]) == 2
+
+        mine = json.loads(contract.account_overview(buyer))
+        assert mine["account"] == hex_of(buyer) and mine["selling"] == [] and mine["serving"] == []
+        (acc,) = mine["access"]
+        assert acc["listing_id"] == 1 and acc["calls_left"] == 1 and acc["open_tickets"] == 1
+        assert acc["consumed"] == 1 and acc["paid"] == str(3 * price)
+        assert acc["refundable"] == str(2 * price), "2 of 3 calls unused"
+        assert [(t["id"], t["state"]) for t in acc["tickets"]] == [(1, "CONSUMED"), (2, "OPEN")]
+        sells = json.loads(contract.account_overview(seller))
+        assert sells["selling"] == [1] and sells["serving"] == [] and sells["access"] == []
+        assert sells["escrow"]["held"] == str(3 * price)
+        assert json.loads(contract.account_overview(gateway))["serving"] == [1]
+        both = json.loads(contract.account_overview(other))
+        assert both["selling"] == [2] and both["serving"] == [2]

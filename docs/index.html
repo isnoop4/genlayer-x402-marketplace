@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Gen402: pay-per-call data on GenLayer. Payments held in escrow, calls reserved as on-chain tickets, delivery verified by validators.">
+<meta name="description" content="Gen402: buy and sell data by the call on GenLayer. Payments held in escrow, calls reserved as on-chain tickets, sources verified by validators.">
 <meta name="theme-color" content="#1c2b45">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='1' y='1' width='26' height='26' rx='6' fill='%231c2b45'/%3E%3Cpath d='M8 14.5l4 4 8-9' fill='none' stroke='%23f5efdc' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <title>Gen402 — x402 Data Marketplace on GenLayer</title>
 <style>
+
   :root {
     --paper: #f5efdc; --paper-2: #efe7cf; --card: #fffdf5; --ink: #1f2430; --muted: #585c68;
     --navy: #1c2b45; --navy-2: #2a3f66; --line: #d6ccab; --green: #2e7d32; --red: #b3261e;
@@ -246,174 +248,275 @@
     .steps { grid-template-columns: repeat(4, 1fr); }
     .two-col { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
   }
+  /* ---- app (milestone 2 page) ---- */
+  [hidden] { display: none !important; }
+  .top .wrap { gap: var(--s2); }
+  .top-link span { display: none; }
+  .wallet { min-height: 2.5rem; padding: .35rem .8rem; font-size: .85rem; max-width: 11.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wallet.on { background: var(--card); color: var(--navy); }
+  .wallet.on::before { content: ""; flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--green); }
+  button:disabled, button[aria-disabled="true"] { background: #e6dfc8; border-color: var(--line); color: #6d6a5e; cursor: not-allowed; }
+  button:disabled:hover { background: #e6dfc8; border-color: var(--line); color: #6d6a5e; }
+  .hero { padding: var(--s5) 0 var(--s4); }
+  .hero h1 { font-size: 1.75rem; }
+  .hero .lede { font-size: 1rem; }
+  .status button { min-height: 1.9rem; padding: .1rem .6rem; font-size: .78rem; margin-left: var(--s2); flex: none; }
+  .tabs-bar { position: sticky; top: 0; z-index: 5; background: var(--paper); border-top: 1px solid var(--line); border-bottom: 1.5px solid var(--navy); }
+  .tabs { display: flex; gap: var(--s1); overflow-x: auto; scrollbar-width: none; padding: var(--s2) 0; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; min-height: 2.5rem; padding: .3rem .85rem; border-radius: 999px; background: transparent; color: var(--navy); border-color: transparent; font-size: .9rem; }
+  .tabs button:hover { background: var(--paper-2); color: var(--navy); border-color: var(--line); }
+  .tabs button[aria-selected="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .panel { padding: var(--s5) 0 var(--s6); min-height: 50vh; }
+  .panel h2 { font-size: 1.4rem; }
+  .panel .sec-head { margin-bottom: var(--s4); }
+  .sub-title { font-family: var(--serif); color: var(--navy); font-size: 1.12rem; margin: var(--s5) 0 var(--s3); }
+  .app-card { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+  .app-card h3 { font-size: 1.15rem; overflow-wrap: anywhere; }
+  .app-card .desc { font-size: .93rem; color: #3a3e4a; overflow-wrap: anywhere; }
+  .price { font-family: var(--serif); font-size: 1.05rem; color: var(--navy); font-weight: 700; }
+  .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s1) var(--s3); margin: 0; font-size: .86rem; }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+  .verdict-note { font-size: .84rem; color: #3a3e4a; border-left: 3px solid var(--line); padding-left: var(--s3); overflow-wrap: anywhere; }
+  .acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .acts button { flex: 1 1 8.5rem; }
+  .acts button.small, button.small { min-height: 2.4rem; padding: .3rem .7rem; font-size: .84rem; }
+  .card-hint { font-size: .82rem; color: var(--muted); }
+  .card-hint:empty { display: none; }
+  .inline-form { display: grid; gap: var(--s3); background: var(--paper-2); border: 1px solid var(--line); border-radius: 8px; padding: var(--s3); }
+  .field { display: grid; gap: var(--s1); min-width: 0; }
+  .field label, .field .label { font-size: .8rem; font-weight: 700; color: var(--navy); }
+  .field small { font-size: .78rem; color: var(--muted); }
+  input, select, textarea { font: inherit; font-size: 1rem; width: 100%; min-width: 0; min-height: 2.75rem; padding: .5rem .65rem; border: 1.5px solid var(--navy); border-radius: 8px; background: #fff; color: var(--ink); }
+  textarea { min-height: 5.5rem; resize: vertical; }
+  input:disabled, select:disabled, textarea:disabled { background: #eee8d6; border-color: var(--line); color: #6d6a5e; }
+  .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); }
+  .with-btn { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); }
+  .form-card { display: grid; gap: var(--s4); }
+  .form-error { color: var(--red); font-size: .88rem; font-weight: 600; }
+  .form-error:empty { display: none; }
+  .gate { background: var(--card); border: 1.5px dashed var(--navy); border-radius: var(--radius); padding: var(--s5) var(--s4); text-align: center; display: grid; gap: var(--s3); justify-items: center; }
+  .gate p { max-width: 30rem; color: #3a3e4a; }
+  .money { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+  .money div { background: var(--paper-2); border-radius: 8px; padding: var(--s2) var(--s3); min-width: 0; }
+  .money span { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+  .money b { font-family: var(--serif); color: var(--navy); font-size: 1rem; overflow-wrap: anywhere; }
+  .ticket-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .ticket-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); background: var(--paper-2); border-radius: 8px; padding: var(--s2) var(--s3); font-size: .86rem; }
+  .ticket-list li b { margin-right: auto; }
+  .ticket-list button { min-height: 2.1rem; padding: .15rem .6rem; font-size: .78rem; }
+  .txs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: var(--s2); display: grid; gap: var(--s2); pointer-events: none; }
+  .tx { pointer-events: auto; width: 100%; max-width: 30rem; margin: 0 auto; background: var(--card); border: 1.5px solid var(--navy); border-radius: var(--radius); box-shadow: 4px 4px 0 rgba(28, 43, 69, .18); padding: var(--s3) var(--s4); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s3); align-items: start; font-size: .88rem; }
+  .tx b { color: var(--navy); overflow-wrap: anywhere; }
+  .tx p { grid-column: 1 / -1; color: #3a3e4a; overflow-wrap: anywhere; }
+  .tx .tx-foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-size: .8rem; }
+  .tx button { min-height: 1.9rem; padding: .1rem .6rem; font-size: .76rem; }
+  .tx.failed { border-color: var(--red); }
+  .tx.finalized { border-color: var(--green); }
+  .spin::before { content: ""; display: inline-block; width: .7rem; height: .7rem; margin-right: .35rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin::before { animation: none; } }
+  .how { display: grid; gap: var(--s3); list-style: none; margin: 0; padding: 0; counter-reset: how; }
+  .how li { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); }
+  .how h3 { font-size: 1.05rem; margin-bottom: var(--s1); }
+  .how h3::before { counter-increment: how; content: counter(how) ". "; color: var(--muted); }
+  .how p { font-size: .93rem; color: #3a3e4a; }
+  .plain-list { margin: 0; padding-left: 1.1rem; display: grid; gap: var(--s2); font-size: .93rem; color: #3a3e4a; }
+  body { padding-bottom: 0; }
+  @media (min-width: 720px) {
+    .top-link span { display: inline; }
+    .wallet { max-width: 16rem; }
+    .hero { padding: var(--s6) 0 var(--s5); }
+    .hero h1 { font-size: 2.4rem; }
+    .how { grid-template-columns: repeat(2, 1fr); }
+    .two-col .cards { grid-template-columns: minmax(0, 1fr); }
+    .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5); align-items: start; }
+    .txs { left: auto; right: var(--s4); bottom: var(--s4); width: 26rem; padding: 0; }
+  }
+  @media (min-width: 1040px) { .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>
 </head>
 <body data-contract="0x12FEc02F3720EeFCE12430b329a27572dbDebd96">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#top"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="1" y="1" width="26" height="26" rx="6" fill="#1c2b45"/><path d="M8 14.5l4 4 8-9" fill="none" stroke="#f5efdc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gen402</span><small>Milestone 1</small></a>
-    <nav class="nav" aria-label="Sections">
-      <a href="#how">How it works</a>
-      <a href="#market">Listings</a>
-      <a href="#escrow-sec">Escrow</a>
-      <a href="#tickets-sec">Tickets</a>
-      <a href="#activity-sec">Activity</a>
-    </nav>
-    <a class="top-link" href="https://github.com/isnoop4/genlayer-x402-marketplace" target="_blank" rel="noopener noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg><span>GitHub</span></a>
+    <a class="brand" href="#top"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect x="1" y="1" width="26" height="26" rx="6" fill="#1c2b45"/><path d="M8 14.5l4 4 8-9" fill="none" stroke="#f5efdc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gen402</span><small id="net-label">studionet</small></a>
+    <button type="button" class="wallet" id="wallet-btn" aria-live="polite">Connect wallet</button>
   </div>
 </header>
 
 <main id="main">
 <div class="hero" id="top">
-  <div class="wrap hero-grid">
-    <div>
-      <p class="eyebrow">x402 data marketplace · GenLayer studionet</p>
-      <h1>Pay-per-call data, verified by validators before the seller is paid.</h1>
-      <p class="lede">Sellers list a data source. Buyers pay into escrow, reserve each call as an on-chain ticket, and receive data only once that ticket has been consumed. Validators can verify the source at any time, and a failed verdict refunds every unused call.</p>
-      <div class="cta">
-        <a class="btn" href="#market">Browse listings</a>
-        <a class="btn ghost" href="https://explorer-studio.genlayer.com/address/0x12FEc02F3720EeFCE12430b329a27572dbDebd96" target="_blank" rel="noopener noreferrer">View contract <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v6H4V6h6"/></svg></a>
-      </div>
-      <div class="chip">
-        <span class="chip-label">Contract · studionet (chain 61999)</span>
-        <span class="chip-addr" id="contract-address">0x12FEc02F3720EeFCE12430b329a27572dbDebd96</span>
-        <span class="chip-actions">
-          <button type="button" class="ghost" id="copy-contract">Copy</button>
-        </span>
-      </div>
-      <p class="status" id="status" role="status">Loading recorded values…</p>
-      <p class="banner" id="demo-banner" hidden><b>Preview with sample data.</b> The numbers, purchases, tickets and verdicts on this page are examples, not chain state. Open the page without <code>?demo=1</code> for the live read.</p>
+  <div class="wrap">
+    <p class="eyebrow">x402 data marketplace · GenLayer studionet</p>
+    <h1>Buy data by the call. The seller is paid after validators can check it.</h1>
+    <p class="lede">Payments wait in escrow for each listing's dispute window. Every call is a single-use ticket on-chain, and a failed verification refunds the calls you have not used.</p>
+    <div class="chip">
+      <span class="chip-label">Contract · studionet (chain 61999)</span>
+      <a class="chip-addr" id="contract-address" href="https://explorer-studio.genlayer.com/address/0x12FEc02F3720EeFCE12430b329a27572dbDebd96" target="_blank" rel="noopener noreferrer">0x12FEc02F3720EeFCE12430b329a27572dbDebd96</a>
+      <span class="chip-actions"><button type="button" class="ghost" id="copy-contract">Copy</button></span>
     </div>
-    <aside class="receipt" aria-label="One paid request, step by step">
-      <div class="receipt-head"><h2>One paid request</h2><span class="stamp">Example</span></div>
-      <ol>
-        <li><b class="code-402">402</b><span>GET /data/2 without a ticket returns the price and payment instructions</span></li>
-        <li><b>pay</b><span>buy_credits(2, 3) places 0.3 GEN in escrow</span></li>
-        <li><b>ticket</b><span>reserve_calls(2, sha256(secret)) issues ticket #1 and deducts one credit</span></li>
-        <li><b>consume</b><span>The gateway calls consume_ticket(1, secret) and waits for FINALIZED</span></li>
-        <li><b class="code-200">200</b><span>Data is released. Reusing the ticket returns 401</span></li>
-      </ol>
-    </aside>
+    <p class="status" id="status" role="status"><span id="status-text">Loading…</span><button type="button" class="ghost" id="refresh" hidden>Refresh</button></p>
+    <p class="banner" id="version-note" hidden></p>
+    <p class="banner" id="wallet-note" hidden></p>
   </div>
 </div>
 
-<section class="alt" id="how" aria-labelledby="how-h">
+<div class="tabs-bar">
   <div class="wrap">
-    <div class="sec-head">
-      <p class="eyebrow">How it works</p>
-      <h2 id="how-h">Four steps, each enforced by the contract</h2>
+    <div class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" id="tab-market" data-tab="market" aria-controls="panel-market" aria-selected="true">Market</button>
+      <button type="button" role="tab" id="tab-account" data-tab="account" aria-controls="panel-account" aria-selected="false" tabindex="-1">My purchases</button>
+      <button type="button" role="tab" id="tab-sell" data-tab="sell" aria-controls="panel-sell" aria-selected="false" tabindex="-1">Sell data</button>
+      <button type="button" role="tab" id="tab-activity" data-tab="activity" aria-controls="panel-activity" aria-selected="false" tabindex="-1">Activity</button>
+      <button type="button" role="tab" id="tab-how" data-tab="how" aria-controls="panel-how" aria-selected="false" tabindex="-1">How it works</button>
     </div>
-    <ol class="steps">
-      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span><h3>Request a price</h3><p>A request without a ticket returns HTTP 402 with a machine-readable price. Try it on any listing below.</p></li>
-      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><h3>Pay into escrow</h3><p>Call <code>buy_access</code> or <code>buy_credits</code>. The seller can withdraw after the 24-hour dispute window, or sooner once validators record a MATCH verdict.</p></li>
-      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6z"/><path d="M14 6v12" stroke-dasharray="2 3"/></svg></span><h3>Reserve a call</h3><p>Call <code>reserve_calls</code> with the hash of a secret only you hold. The contract deducts the call from your balance and issues a single-use ticket.</p></li>
-      <li><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg></span><h3>Consume, then deliver</h3><p>The gateway calls <code>consume_ticket</code> and releases data only after the transaction is finalized. A transaction hash, an address or a ticket ID alone unlocks nothing.</p></li>
-    </ol>
   </div>
-</section>
+</div>
 
-<section id="market" aria-labelledby="market-h">
+<section class="panel" id="panel-market" role="tabpanel" aria-labelledby="tab-market">
   <div class="wrap">
     <div class="sec-head">
-      <p class="eyebrow">Marketplace</p>
-      <h2 id="market-h">Live listings</h2>
-      <p>Titles, prices and verdicts are read directly from the contract each time this page loads.</p>
+      <h2>Listings</h2>
+      <p>Each listing names the gateway that serves it and how long payments stay in escrow. Anyone can ask validators to check a listing's source.</p>
     </div>
     <p class="src-note" id="src-market" hidden></p>
     <div class="tiles" id="stats" aria-label="Contract totals"></div>
-    <h3 class="sub-head">Listings</h3>
-    <div class="cards" id="listings"></div>
-    <div class="console" id="console">
-      <div class="console-bar"><span>Gateway response</span><span id="out-label">nothing requested yet</span></div>
-      <pre id="out" tabindex="0" aria-live="polite">Select "Request without ticket" on any listing to see the exact HTTP 402 response the gateway returns (generated here, in your browser). Paid data is served by a running gateway; "How to request" lists the commands.</pre>
-    </div>
-    <h3 class="sub-head">Pricing models</h3>
-    <div class="models">
-      <div class="model"><span class="badge">paywall</span><h3>Pay once</h3><p>A single payment for permanent access. Each call still requires a ticket, issued at no extra cost.</p></div>
-      <div class="model"><span class="badge">metered</span><h3>Pay per call</h3><p>Buy credits in advance. One credit covers one call and is deducted on-chain when the ticket is reserved.</p></div>
-      <div class="model"><span class="badge">subscription</span><h3>Bundle of 30</h3><p>A single payment for 30 calls, counted down by the contract in the same way.</p></div>
+    <div class="cards three" id="listings" style="margin-top: var(--s4)"></div>
+    <div class="console" id="console" hidden>
+      <div class="console-bar"><span>Gateway response</span><span id="out-label"></span></div>
+      <pre id="out" tabindex="0" aria-live="polite"></pre>
     </div>
   </div>
 </section>
 
-<section class="alt" id="escrow-sec" aria-labelledby="escrow-h">
+<section class="panel" id="panel-account" role="tabpanel" aria-labelledby="tab-account" hidden>
   <div class="wrap">
     <div class="sec-head">
-      <p class="eyebrow">Escrow and refunds</p>
-      <h2 id="escrow-h">Sellers are paid after the dispute window</h2>
-      <p>Every payment is held by the contract. It is released after 24 hours, or sooner on a MATCH verdict. A MISMATCH or UNREACHABLE verdict freezes the payment, and <code>request_refund</code> returns the price of every unused call. Calls already delivered remain paid.</p>
+      <h2>My purchases</h2>
+      <p>Calls you have paid for, the tickets you reserved, and what you can get back.</p>
     </div>
-    <p class="src-note" id="src-escrow" hidden></p>
-    <div class="escrows" id="escrow"></div>
-    <h3 class="sub-head">Latest purchases</h3>
-    <p class="src-note" id="src-purchases" hidden></p>
-    <div class="rows" id="purchases"></div>
+    <div class="gate" id="account-gate">
+      <p>Connect a wallet to see your calls and tickets. Browsing the market needs no wallet.</p>
+      <button type="button" data-connect>Connect wallet</button>
+    </div>
+    <div id="account-body" hidden>
+      <div class="cards" id="access"></div>
+      <p class="card-hint" style="margin-top: var(--s4)">Ticket secrets are created in this browser and stored only here. A secret unlocks exactly one call, so treat it like a one-time password. Clearing site data removes them; a reserved call can then be taken back with “Release”.</p>
+    </div>
   </div>
 </section>
 
-<section id="tickets-sec" aria-labelledby="tickets-h">
+<section class="panel" id="panel-sell" role="tabpanel" aria-labelledby="tab-sell" hidden>
   <div class="wrap">
     <div class="sec-head">
-      <p class="eyebrow">Call tickets</p>
-      <h2 id="tickets-h">One ticket, one call</h2>
-      <p>The buyer reserves a ticket and the gateway consumes it. The contract verifies the secret itself and rejects any ticket that has already been consumed, so a replay fails even through a different gateway.</p>
+      <h2>Sell data</h2>
+      <p>List a public data source, name the gateway that serves it, and choose how long buyers can dispute. You are paid when the window passes or validators confirm the source.</p>
     </div>
-    <h3 class="sub-head">Latest tickets</h3>
-    <p class="src-note" id="src-tickets" hidden></p>
-    <div class="rows" id="tickets"></div>
-  </div>
-</section>
-
-<section class="alt" id="activity-sec" aria-labelledby="activity-h">
-  <div class="wrap">
-    <div class="sec-head">
-      <p class="eyebrow">Recorded on studionet</p>
-      <h2 id="activity-h">On-chain activity</h2>
-      <p>Deployment, seeding and the live check, each linked to its transaction. Refused transactions are intentional: they show the contract rejecting invalid requests.</p>
+    <div class="gate" id="sell-gate">
+      <p>Connect a wallet to create listings, manage your gateways and withdraw.</p>
+      <button type="button" data-connect>Connect wallet</button>
     </div>
-    <div class="two-col">
+    <div id="sell-body" class="two-col" hidden>
       <div>
-        <h3 class="sub-head">Transactions</h3>
-        <div id="activity"></div>
+        <h3 class="sub-title" style="margin-top: 0">Your earnings</h3>
+        <div class="card app-card" id="seller-escrow"></div>
+        <h3 class="sub-title">Your listings</h3>
+        <div class="cards" id="my-listings"></div>
       </div>
       <div>
-        <h3 class="sub-head">Verification checks <span id="checks-note"></span></h3>
+        <h3 class="sub-title" style="margin-top: 0">New listing</h3>
+        <p class="src-note" id="sell-note" hidden></p>
+        <form class="card form-card" id="create-form" novalidate>
+          <div class="field"><label for="f-title">Title</label><input id="f-title" maxlength="80" autocomplete="off" required></div>
+          <div class="field"><label for="f-desc">What the data contains</label><textarea id="f-desc" maxlength="400" required></textarea><small>Validators compare the source against this description, so be specific.</small></div>
+          <div class="field"><label for="f-url">Source URL</label><input id="f-url" type="url" inputmode="url" placeholder="https://api.example.org/v1/data" autocomplete="off" required><small>A public http(s) address that returns the data.</small></div>
+          <div class="field-row">
+            <div class="field"><label for="f-model">Pricing</label><select id="f-model"><option value="0">One-time access</option><option value="1" selected>Per call</option><option value="2">Bundle of 30 calls</option></select></div>
+            <div class="field"><label for="f-price">Price (GEN)</label><input id="f-price" inputmode="decimal" placeholder="0.1" autocomplete="off" required></div>
+          </div>
+          <div class="field"><label for="f-gateway">Gateway account</label><div class="with-btn"><input id="f-gateway" placeholder="0x…" autocomplete="off" spellcheck="false" required><button type="button" class="ghost small" id="f-gateway-me">Use mine</button></div><small>The only account allowed to consume this listing's tickets. Use a dedicated key, not a wallet that holds funds.</small></div>
+          <div class="field"><label for="f-gateway-url">Gateway URL <span style="font-weight: 400">(optional)</span></label><input id="f-gateway-url" type="url" inputmode="url" placeholder="https://gateway.example.org" autocomplete="off"><small>Where buyers send their requests. You can add it later.</small></div>
+          <div class="field"><span class="label" id="f-window-label">Dispute window</span><div class="field-row"><input id="f-window" inputmode="numeric" value="24" aria-labelledby="f-window-label"><select id="f-window-unit" aria-label="Unit"><option value="hours" selected>hours</option><option value="days">days</option></select></div><small>Between 1 hour and 30 days. Payments stay in escrow this long unless validators confirm the source sooner.</small></div>
+          <p class="form-error" id="create-error" role="alert"></p>
+          <button type="submit" id="create-submit">Create listing</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Activity</h2>
+      <p>What the contract holds for each seller, and the latest purchases and tickets.</p>
+    </div>
+    <p class="src-note" id="src-activity" hidden></p>
+    <h3 class="sub-title" style="margin-top: 0">Escrow by seller</h3>
+    <div class="escrows" id="escrow"></div>
+    <div class="two-col">
+      <div><h3 class="sub-title">Latest purchases</h3><div class="rows" id="purchases"></div></div>
+      <div><h3 class="sub-title">Latest tickets</h3><div class="rows" id="tickets"></div></div>
+    </div>
+    <div id="recorded-block" hidden>
+      <h3 class="sub-title">Recorded live check <span class="card-hint" id="checks-note"></span></h3>
+      <p class="src-note" id="recorded-note"></p>
+      <div class="two-col">
+        <div id="activity"></div>
         <div id="checks"></div>
       </div>
     </div>
   </div>
 </section>
+
+<section class="panel" id="panel-how" role="tabpanel" aria-labelledby="tab-how" hidden>
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>How it works</h2>
+      <p>One contract holds the money and the rules. Gateways only deliver data.</p>
+    </div>
+    <ol class="how">
+      <li><h3>Pay into escrow</h3><p>Buy one-time access, single calls or a bundle. The contract holds your payment; the seller cannot touch it yet.</p></li>
+      <li><h3>Reserve a call</h3><p>Your browser makes a random secret and puts only its fingerprint on-chain. That creates a single-use ticket tied to your account.</p></li>
+      <li><h3>Request the data</h3><p>Send the ticket number and the secret to the listing's gateway. It consumes the ticket on-chain, waits for finality, then returns the data. A used ticket never works twice.</p></li>
+      <li><h3>Verification and refunds</h3><p>Anyone can ask validators to fetch the source and compare it with the listing. A mismatch or an unreachable source freezes the seller's escrow and lets you reclaim every unused call.</p></li>
+    </ol>
+    <h3 class="sub-title">What to know before you rely on it</h3>
+    <ul class="plain-list">
+      <li>This runs on GenLayer studionet. GEN here is test currency with no market value.</li>
+      <li>Validators judge the listing's public source, not the gateway. If a gateway stays silent, your reserved call can be released back to you, but the contract cannot prove the silence.</li>
+      <li>A seller may change a listing's gateway. Doing so restarts the dispute window for payments still in escrow, so it never shortens your protection.</li>
+      <li>A seller may change the dispute window for future purchases only. Yours keeps the window it was bought under.</li>
+    </ul>
+  </div>
+</section>
 </main>
+
+<div class="txs" id="txs" aria-live="polite" aria-label="Transactions"></div>
 
 <footer>
   <div class="wrap foot-grid">
     <div>
       <p class="foot-brand">Gen402</p>
-      <p>One Intelligent Contract, three pricing models, no middleman. Payments are held in escrow for the dispute window, calls are reserved on-chain, and the gateway releases data only after the contract has consumed the ticket.</p>
+      <p>An open marketplace for paid data on GenLayer. Escrow, call tickets and refunds are enforced by one Intelligent Contract; there is no operator account.</p>
     </div>
     <div>
       <h3>Network</h3>
-      <ul>
-        <li>GenLayer studionet</li>
-        <li>Chain 61999</li>
-        <li>Dispute window 24 hours</li>
-      </ul>
+      <ul><li>GenLayer studionet</li><li>Chain 61999</li><li>Test currency only</li></ul>
     </div>
     <div>
       <h3>Contract</h3>
       <ul>
         <li><a class="mono" href="https://explorer-studio.genlayer.com/address/0x12FEc02F3720EeFCE12430b329a27572dbDebd96" target="_blank" rel="noopener noreferrer">0x12FEc02F3720EeFCE12430b329a27572dbDebd96</a></li>
-        <li>Deploy tx <a class="mono" href="https://explorer-studio.genlayer.com/tx/0x3a3e48574a47aee818fa2e2ecb8787b022e8788c6ebb3ffd73a586656ae11043" target="_blank" rel="noopener noreferrer">0x3a3e4857…e11043</a> (FINALIZED)</li>
-        <li>Earlier milestone contract <a class="mono" href="https://explorer-studio.genlayer.com/address/0x08D144F944fB505830BB68eE408d168e92579A3F" target="_blank" rel="noopener noreferrer">0x08D144F944fB505830BB68eE408d168e92579A3F</a>, superseded: its recorded refund and withdrawals never left the contract (1.7 GEN remains).</li>
-        <li>First contract: <a class="mono" href="https://explorer-studio.genlayer.com/address/0x3B0850628992B0F322D1Af7196a9337AdF7655B4" target="_blank" rel="noopener noreferrer">0x3B0850628992B0F322D1Af7196a9337AdF7655B4</a>, superseded</li>
+        <li id="foot-version"></li>
       </ul>
     </div>
     <div>
       <h3>Source</h3>
       <ul>
         <li><a href="https://github.com/isnoop4/genlayer-x402-marketplace" target="_blank" rel="noopener noreferrer">GitHub repository</a></li>
-        <li><a href="https://github.com/isnoop4/genlayer-x402-marketplace#readme" target="_blank" rel="noopener noreferrer">README and live-check results</a></li>
         <li><a href="https://github.com/isnoop4/genlayer-x402-marketplace/blob/main/contracts/marketplace.py" target="_blank" rel="noopener noreferrer">Contract source</a></li>
       </ul>
     </div>
@@ -423,7 +526,7 @@
   </div>
 </footer>
 
-<noscript><p class="wrap">This page reads the contract with JavaScript. The contract is <a href="https://explorer-studio.genlayer.com/address/0x12FEc02F3720EeFCE12430b329a27572dbDebd96">0x12FEc02F3720EeFCE12430b329a27572dbDebd96</a>.</p></noscript>
+<noscript><p class="wrap">This app needs JavaScript to read the contract. The contract is <a href="https://explorer-studio.genlayer.com/address/0x12FEc02F3720EeFCE12430b329a27572dbDebd96">0x12FEc02F3720EeFCE12430b329a27572dbDebd96</a>.</p></noscript>
 <script src="render.js"></script>
 <script type="module" src="app.js"></script>
 </body>

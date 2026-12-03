@@ -1,3 +1,9 @@
+// NOTE: this script was written for the Milestone 1 contract (one global
+// gateway set with set_gateway, one global dispute window) and is kept as the
+// record of how live-check-results.json was produced. It does NOT run against
+// the Milestone 2 contract and refuses to start on one; a Milestone 2 live
+// check has to register gateways per listing instead.
+//
 // Live check of Gen402 Milestone 1 on studionet: escrow with a dispute
 // window, on-chain call tickets, and refund of the unused portion.
 // Starts real gateway processes, uses throwaway accounts for the gateway,
@@ -161,6 +167,7 @@ process.on("exit", stopAll);
 
 try {
   const config = await readJson(reader, CONTRACT, "get_config");
+  if (config.version !== "milestone-1") throw new Error(`this live check targets the Milestone 1 contract; ${CONTRACT} reports ${config.version}`);
   results.disputeWindowSeconds = config.dispute_window_seconds;
   console.log(`Contract ${CONTRACT} · window ${config.dispute_window_seconds}s · gateway ${A.gateway} · buyer ${A.buyer}`);
 

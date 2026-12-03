@@ -1,5 +1,5 @@
 # { "Depends": "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6" }
-"""Gen402 — x402 Data Marketplace on GenLayer (Milestone 1 contract).
+"""Gen402 — x402 Data Marketplace on GenLayer (Milestone 2 contract).
 
 One marketplace for paid data, three pricing models in one contract:
 
@@ -7,40 +7,72 @@ One marketplace for paid data, three pricing models in one contract:
   model 1 — metered:      buy credits, one credit per data call.
   model 2 — subscription: one payment, a bundle of 30 calls.
 
-What this version adds over the first contract:
+What this version adds over the Milestone 1 contract:
 
-  1. ESCROW WITH A DISPUTE WINDOW. Every payment is its own purchase record
-     and is held by the contract. The seller can withdraw a purchase only
-     when (a) validators recorded a MATCH verdict for the listing at or
-     after the purchase, or (b) the dispute window has passed since the
-     purchase. While the latest verdict is MISMATCH or UNREACHABLE the
-     listing's held purchases are frozen. A seller can therefore no longer
-     defeat a refund by withdrawing first.
+  1. EVERY LISTING HAS ITS OWN GATEWAY. The seller names the account that
+     serves the listing's data (and, optionally, the public URL where it
+     answers). Only that account can consume a call ticket of that listing.
+     There is no marketplace-wide gateway and no owner-only switch any more:
+     any seller can list data and serve it from their own gateway.
 
-  2. CALL TICKETS. The buyer reserves calls in their own transaction:
-     reserve_calls(listing, commitments) takes the calls out of the buyer's
-     credits and creates one single-use ticket per commitment, where a
-     commitment is sha256(secret) of a random 32-byte secret only the buyer
-     knows. The gateway releases data only against an OPEN ticket whose
-     secret the requester presents, and only after consume_ticket(ticket,
-     secret) is FINALIZED. The contract itself checks the secret, marks the
-     ticket CONSUMED, and refuses a second consumption. Proof that the
-     requester speaks for the buyer, and replay protection, are contract
-     state: a transaction hash, an address or a ticket number alone are
-     public and unlock nothing.
+  2. EVERY LISTING HAS ITS OWN DISPUTE WINDOW, chosen by the seller between
+     1 hour and 30 days. A purchase stores the window it was bought under,
+     so a later change by the seller never shortens (or lengthens) the
+     window of a payment that is already in escrow.
 
-  3. REFUND OF THE UNUSED PORTION ONLY. After a MISMATCH / UNREACHABLE
-     verdict a buyer gets back the price of the calls not yet consumed
-     (credits left plus reserved, unconsumed tickets, which are voided).
-     The price of calls already consumed stays with the seller. A paywall
-     purchase has no units and is refunded in full.
+  3. SELLER UPDATES CANNOT ESCAPE A BUYER'S WINDOW.
+       - set_listing_window() applies to purchases made after it. Payments
+         already held keep the window they were bought under.
+       - set_listing_gateway() takes effect at once for tickets (the old
+         gateway can no longer consume, the new one can) and RESTARTS the
+         dispute clock of every payment of that listing still held in
+         escrow: those payments are released only by a MATCH verdict
+         recorded after the change, or a full window after the change.
+         A seller can therefore only lengthen a buyer's protection by
+         changing the gateway, never shorten it. Open tickets stay valid;
+         a buyer can always take a reserved call back with release_ticket.
+
+  4. NO ADMIN. The deployer is recorded for reference only and has no
+     special method. Listings, gateways and windows belong to sellers.
+
+  5. BATCH VIEWS for clients: market_snapshot(), recent_activity() and
+     account_overview() answer a whole page in one read each. Wei amounts
+     in these views are decimal strings, safe for JavaScript.
+
+Carried over unchanged from Milestone 1:
+
+  ESCROW. Every payment is its own purchase record and is held by the
+  contract. The seller can withdraw a purchase only when (a) validators
+  recorded a MATCH verdict for the listing at or after the purchase's
+  dispute clock started, or (b) the purchase's dispute window has passed.
+  While the latest verdict is MISMATCH or UNREACHABLE the listing's held
+  purchases are frozen.
+
+  CALL TICKETS. The buyer reserves calls in their own transaction:
+  reserve_calls(listing, commitments) takes the calls out of the buyer's
+  credits and creates one single-use ticket per commitment, where a
+  commitment is sha256(secret) of a random 32-byte secret only the buyer
+  knows. The gateway releases data only against an OPEN ticket whose
+  secret the requester presents, and only after consume_ticket(ticket,
+  secret) is FINALIZED. The contract itself checks the secret, marks the
+  ticket CONSUMED, and refuses a second consumption.
+
+  REFUND OF THE UNUSED PORTION ONLY. After a MISMATCH / UNREACHABLE verdict
+  a buyer gets back the price of the calls not yet consumed. A paywall
+  purchase has no units and is refunded in full.
+
+What the contract cannot see: whether a gateway actually answers. The
+verdict judges the listing's public source URL, not the gateway. A buyer
+whose gateway is silent keeps the reserved call (release_ticket) but the
+contract has no proof of the silence.
 
 x402 flow (no off-chain facilitator, no API keys):
   1. GET /data/<id> with no ticket  -> HTTP 402 with a machine-readable price.
   2. Pay: buy_access / buy_credits, value = price.
   3. Reserve: reserve_calls(<id>, sha256(secret)) from the buyer account.
-  4. GET /data/<id> with X-Ticket and X-Ticket-Secret -> the gateway consumes
-     the ticket on-chain, waits for FINALIZED, then releases the data.
+  4. GET /data/<id> with X-Ticket and X-Ticket-Secret -> the listing's
+     gateway consumes the ticket on-chain, waits for FINALIZED, then
+     releases the data.
 
 verify_delivery(): the contract fetches the listing's data_url with
 gl.nondet.web.get(), validators' LLMs judge whether the content matches the
@@ -73,8 +105,15 @@ class _Payee:
 
 SUBSCRIPTION_CALLS = 30
 MAX_TICKETS_PER_RESERVE = 20
-MIN_DISPUTE_WINDOW = 60            # seconds
-MAX_DISPUTE_WINDOW = 30 * 86400    # seconds
+MIN_DISPUTE_WINDOW = 3600           # seconds (1 hour)
+MAX_DISPUTE_WINDOW = 30 * 86400     # seconds (30 days)
+DEFAULT_DISPUTE_WINDOW = 86400      # used when a seller passes 0
+MAX_GATEWAY_URL = 200
+VIEW_LISTING_LIMIT = 60             # listings returned by the batch views
+VIEW_SELLER_LIMIT = 5
+VIEW_ROW_LIMIT = 20
+ACCESS_TICKET_MEMORY = 40           # recent ticket ids kept per buyer and listing
+ZERO_ADDRESS_KEY = "00" * 20
 WITHDRAW_SCAN_LIMIT = 200          # held purchases examined per withdraw()
 BAD_VERDICTS = ("MISMATCH", "UNREACHABLE")
 HEX_CHARS = "0123456789abcdef"
@@ -93,10 +132,34 @@ def _clean_hex64(value) -> str:
     return text
 
 
+def _clean_gateway_url(value) -> str:
+    """Public origin of a gateway: "" or an http(s) URL without spaces."""
+    text = str(value).strip()
+    if text == "":
+        return ""
+    if len(text) > MAX_GATEWAY_URL:
+        raise gl.vm.UserError("gateway_url must be at most 200 chars")
+    if not (text.startswith("http://") or text.startswith("https://")):
+        raise gl.vm.UserError("gateway_url must be empty or an http(s) URL")
+    for ch in text:
+        if ch.isspace() or ch in "<>\"'`":
+            raise gl.vm.UserError("gateway_url contains a character that is not allowed")
+    return text
+
+
+def _clean_window(seconds) -> int:
+    """A seller's dispute window in seconds; 0 means the default."""
+    window = int(seconds)
+    if window == 0:
+        return DEFAULT_DISPUTE_WINDOW
+    if window < MIN_DISPUTE_WINDOW or window > MAX_DISPUTE_WINDOW:
+        raise gl.vm.UserError("dispute_window_seconds must be 3600 .. 2592000 (1 hour to 30 days), or 0 for 24 hours")
+    return window
+
+
 class Gen402Marketplace(gl.Contract):
-    owner: Address
-    gateway: Address
-    dispute_window: u256
+    # Recorded for reference only: the deployer has no special method.
+    deployer: Address
     next_listing_id: u256
     next_purchase_id: u256
     next_ticket_id: u256
@@ -119,13 +182,8 @@ class Gen402Marketplace(gl.Contract):
     commitments: TreeMap[str, u256]
     verdicts: TreeMap[u256, str]
 
-    def __init__(self, dispute_window_seconds: u256):
-        window = int(dispute_window_seconds)
-        if window < MIN_DISPUTE_WINDOW or window > MAX_DISPUTE_WINDOW:
-            raise gl.vm.UserError("dispute_window_seconds must be 60 .. 2592000")
-        self.owner = gl.message.sender_address
-        self.gateway = gl.message.sender_address
-        self.dispute_window = u256(window)
+    def __init__(self):
+        self.deployer = gl.message.sender_address
         self.next_listing_id = u256(1)
         self.next_purchase_id = u256(1)
         self.next_ticket_id = u256(1)
@@ -217,6 +275,9 @@ class Gen402Marketplace(gl.Contract):
             "id": purchase_id, "buyer": buyer_key, "listing_id": int(listing["id"]),
             "seller": seller_key, "amount": int(amount), "units": int(units),
             "used": 0, "at": int(now), "state": "HELD", "refunded": 0,
+            # The window this payment was bought under. A later change of the
+            # listing's window does not touch it.
+            "window": int(listing["dispute_window"]),
         })
         open_ids = self._open_ids(seller_key)
         open_ids.append(purchase_id)
@@ -225,21 +286,64 @@ class Gen402Marketplace(gl.Contract):
         self.total_sales = self.total_sales + u256(1)
         return purchase_id
 
-    def _releasable(self, purchase: dict, verdict: dict, now: int) -> bool:
+    def _clock_start(self, purchase: dict, listing: dict) -> int:
+        """When this purchase's dispute clock started: the purchase itself, or
+        the listing's latest gateway change if that came later."""
+        return max(int(purchase["at"]), int(listing.get("gateway_changed_at", 0)))
+
+    def _release_due(self, purchase: dict, listing: dict) -> int:
+        return self._clock_start(purchase, listing) + int(purchase["window"])
+
+    def _releasable(self, purchase: dict, listing: dict, verdict: dict, now: int) -> bool:
         """May the seller take this held purchase now?"""
         word = verdict.get("verdict", "")
         if word in BAD_VERDICTS:
             return False                                   # frozen for refunds
-        if word == "MATCH" and int(verdict.get("at", 0)) >= int(purchase["at"]):
-            return True                                    # delivery confirmed after the purchase
-        return now >= int(purchase["at"]) + int(self.dispute_window)
+        if word == "MATCH" and int(verdict.get("at", 0)) >= self._clock_start(purchase, listing):
+            return True                                    # delivery confirmed after the clock started
+        return now >= self._release_due(purchase, listing)
+
+    def _require_seller(self, listing: dict) -> None:
+        if self._addr_key(gl.message.sender_address) != listing["seller"]:
+            raise gl.vm.UserError("Only the seller of this listing can change it")
+
+    def _public_listing(self, listing: dict) -> dict:
+        out = dict(listing)
+        out["price_wei"] = str(int(listing["price_wei"]))
+        return out
+
+    def _public_purchase(self, purchase: dict) -> dict:
+        out = dict(purchase)
+        out["amount"] = str(int(purchase["amount"]))
+        out["refunded"] = str(int(purchase["refunded"]))
+        if purchase["state"] == "HELD":
+            raw = self.listings.get(u256(int(purchase["listing_id"])), "")
+            if raw != "":
+                out["release_due"] = self._release_due(purchase, json.loads(raw))
+        return out
+
+    def _public_ticket(self, ticket: dict) -> dict:
+        out = dict(ticket)
+        rec = self._access_record("0x" + ticket["buyer"], ticket["listing_id"])
+        out["usable"] = ticket["state"] == "OPEN" and int(ticket["epoch"]) == int(rec["epoch"])
+        return out
 
     # ------------------------------------------------------------------
     # Listings
     # ------------------------------------------------------------------
     @gl.public.write
     def create_listing(self, title: str, description: str, data_url: str,
-                       model: u256, price_wei: u256) -> u256:
+                       model: u256, price_wei: u256, gateway: Address,
+                       gateway_url: str, dispute_window_seconds: u256) -> u256:
+        """List paid data. Anyone can be a seller.
+
+        gateway: the account that serves this listing and is the only one
+          allowed to consume its tickets. The zero address means "the seller
+          account itself".
+        gateway_url: public origin where that gateway answers ("" if not
+          published yet).
+        dispute_window_seconds: 3600 .. 2592000, or 0 for 24 hours.
+        """
         title = title.strip()
         description = description.strip()
         data_url = data_url.strip()
@@ -253,20 +357,75 @@ class Gen402Marketplace(gl.Contract):
             raise gl.vm.UserError("model must be 0 (paywall), 1 (metered) or 2 (subscription)")
         if price_wei == u256(0):
             raise gl.vm.UserError("price_wei must be > 0")
+        window = _clean_window(dispute_window_seconds)
+        public_url = _clean_gateway_url(gateway_url)
+        seller_key = self._addr_key(gl.message.sender_address)
+        gateway_key = self._addr_key(gateway)
+        if gateway_key == ZERO_ADDRESS_KEY:
+            gateway_key = seller_key
         listing_id = self.next_listing_id
         self.next_listing_id = listing_id + u256(1)
         record = {
             "id": int(listing_id),
-            "seller": self._addr_key(gl.message.sender_address),
+            "seller": seller_key,
             "title": title,
             "description": description,
             "data_url": data_url,
             "model": int(model),
             "price_wei": int(price_wei),
+            "gateway": gateway_key,
+            "gateway_url": public_url,
+            "dispute_window": window,
+            "gateway_changed_at": 0,
+            "created_at": self._now(),
         }
         self.listings[listing_id] = json.dumps(record)
         self.listing_ids.append(listing_id)
         return listing_id
+
+    @gl.public.write
+    def set_listing_gateway(self, listing_id: u256, gateway: Address, gateway_url: str) -> str:
+        """Seller only. Name a new gateway account and / or public URL.
+
+        A new account takes effect at once: the old gateway can no longer
+        consume this listing's tickets, the new one can. Open tickets stay
+        valid. Because buyers paid while another gateway was serving, the
+        dispute clock of every payment of this listing still held in escrow
+        restarts now: it is released only by a MATCH verdict recorded from
+        now on, or one full window from now. Changing only the URL restarts
+        nothing.
+        """
+        listing = self._listing(listing_id)
+        self._require_seller(listing)
+        gateway_key = self._addr_key(gateway)
+        if gateway_key == ZERO_ADDRESS_KEY:
+            gateway_key = listing["seller"]
+        public_url = _clean_gateway_url(gateway_url)
+        changed = gateway_key != listing["gateway"]
+        if not changed and public_url == listing.get("gateway_url", ""):
+            raise gl.vm.UserError("Nothing to change: same gateway account and URL")
+        listing["gateway"] = gateway_key
+        listing["gateway_url"] = public_url
+        if changed:
+            listing["gateway_changed_at"] = self._now()
+        self.listings[listing_id] = json.dumps(listing)
+        return json.dumps({"gateway": gateway_key, "gateway_url": public_url,
+                           "dispute_clock_restarted": changed})
+
+    @gl.public.write
+    def set_listing_window(self, listing_id: u256, dispute_window_seconds: u256) -> u256:
+        """Seller only. New dispute window for purchases made from now on.
+
+        Payments already in escrow keep the window they were bought under.
+        """
+        listing = self._listing(listing_id)
+        self._require_seller(listing)
+        window = _clean_window(dispute_window_seconds)
+        if window == int(listing["dispute_window"]):
+            raise gl.vm.UserError("Nothing to change: same dispute window")
+        listing["dispute_window"] = window
+        self.listings[listing_id] = json.dumps(listing)
+        return u256(window)
 
     @gl.public.view
     def get_listing(self, listing_id: u256) -> str:
@@ -398,20 +557,24 @@ class Gen402Marketplace(gl.Contract):
             })
             self.commitments[buyer_key + ":" + commit] = u256(ticket_id)
             ids.append(ticket_id)
+        remembered = list(rec.get("tickets", [])) + ids
+        rec["tickets"] = remembered[-ACCESS_TICKET_MEMORY:]
         self._save_access(buyer, listing_id, rec)
         return json.dumps({"tickets": ids, "calls_left": int(rec["calls_left"])})
 
     @gl.public.write
     def consume_ticket(self, ticket_id: u256, secret: str) -> u256:
-        """Gateway only. Burn one OPEN ticket; the contract checks the secret.
+        """The listing's gateway only. Burn one OPEN ticket; the contract checks the secret.
 
-        Fails (and so releases no data) if the ticket is unknown, already
-        consumed, released, voided by a refund, or the secret is wrong.
+        Fails (and so releases no data) if the sender is not the gateway of
+        the ticket's listing, or the ticket is unknown, already consumed,
+        released, voided by a refund, or the secret is wrong.
         Returns the buyer's remaining unreserved calls.
         """
-        if self._addr_key(gl.message.sender_address) != self._addr_key(self.gateway):
-            raise gl.vm.UserError("Only the registered gateway can consume a ticket")
         ticket = self._ticket(ticket_id)
+        listing = self._listing(u256(int(ticket["listing_id"])))
+        if self._addr_key(gl.message.sender_address) != listing["gateway"]:
+            raise gl.vm.UserError("Only the gateway of this listing can consume its tickets")
         if ticket["state"] == "CONSUMED":
             raise gl.vm.UserError("Ticket already consumed")
         if ticket["state"] != "OPEN":
@@ -463,10 +626,7 @@ class Gen402Marketplace(gl.Contract):
         raw = self.tickets.get(ticket_id, "")
         if raw == "":
             return ""
-        ticket = json.loads(raw)
-        rec = self._access_record("0x" + ticket["buyer"], ticket["listing_id"])
-        ticket["usable"] = ticket["state"] == "OPEN" and int(ticket["epoch"]) == int(rec["epoch"])
-        return json.dumps(ticket)
+        return json.dumps(self._public_ticket(json.loads(raw)))
 
     @gl.public.view
     def find_ticket(self, buyer: Address, commitment: str) -> u256:
@@ -645,21 +805,24 @@ class Gen402Marketplace(gl.Contract):
         waiting = 0
         next_release_at = 0
         verdict_cache = {}
+        listing_cache = {}
         open_ids = self._open_ids(seller_key)
         for purchase_id in open_ids:
             purchase = self._purchase(purchase_id)
             listing_id = int(purchase["listing_id"])
             if listing_id not in verdict_cache:
                 verdict_cache[listing_id] = self._verdict(listing_id)
+                listing_cache[listing_id] = self._listing(u256(listing_id))
             verdict = verdict_cache[listing_id]
+            listing = listing_cache[listing_id]
             amount = int(purchase["amount"])
-            if self._releasable(purchase, verdict, now):
+            if self._releasable(purchase, listing, verdict, now):
                 releasable += amount
             elif verdict.get("verdict", "") in BAD_VERDICTS:
                 frozen += amount
             else:
                 waiting += amount
-                due = int(purchase["at"]) + int(self.dispute_window)
+                due = self._release_due(purchase, listing)
                 if next_release_at == 0 or due < next_release_at:
                     next_release_at = due
         available = int(self.seller_available.get(seller_key, u256(0)))
@@ -698,6 +861,7 @@ class Gen402Marketplace(gl.Contract):
         released = 0
         kept = []
         verdict_cache = {}
+        listing_cache = {}
         scanned = 0
         for purchase_id in self._open_ids(seller_key):
             scanned += 1
@@ -708,7 +872,8 @@ class Gen402Marketplace(gl.Contract):
             listing_id = int(purchase["listing_id"])
             if listing_id not in verdict_cache:
                 verdict_cache[listing_id] = self._verdict(listing_id)
-            if self._releasable(purchase, verdict_cache[listing_id], now):
+                listing_cache[listing_id] = self._listing(u256(listing_id))
+            if self._releasable(purchase, listing_cache[listing_id], verdict_cache[listing_id], now):
                 purchase["state"] = "RELEASED"
                 purchase["released_at"] = now
                 self._save_purchase(purchase)
@@ -728,24 +893,135 @@ class Gen402Marketplace(gl.Contract):
         self._pay(seller_key, amount)
         return u256(amount)
 
-    @gl.public.write
-    def set_gateway(self, new_gateway: Address) -> None:
-        if gl.message.sender_address != self.owner:
-            raise gl.vm.UserError("Only owner")
-        # Direct-mode tests pass raw bytes; storage needs an Address.
-        self.gateway = new_gateway if hasattr(new_gateway, "as_bytes") else Address(new_gateway)
-
-    @gl.public.view
-    def get_config(self) -> str:
-        return json.dumps({
-            "version": "milestone-1",
-            "owner": self._addr_key(self.owner),
-            "gateway": self._addr_key(self.gateway),
-            "dispute_window_seconds": int(self.dispute_window),
+    # ------------------------------------------------------------------
+    # Batch views for clients (one read per page section; wei as strings)
+    # ------------------------------------------------------------------
+    def _config(self) -> dict:
+        return {
+            "version": "milestone-2",
+            "deployer": self._addr_key(self.deployer),
+            "admin": "none",
+            "min_dispute_window_seconds": MIN_DISPUTE_WINDOW,
+            "max_dispute_window_seconds": MAX_DISPUTE_WINDOW,
+            "default_dispute_window_seconds": DEFAULT_DISPUTE_WINDOW,
             "subscription_calls": SUBSCRIPTION_CALLS,
             "max_tickets_per_reserve": MAX_TICKETS_PER_RESERVE,
             "listings": len(self.listing_ids),
             "purchases": int(self.next_purchase_id) - 1,
             "tickets": int(self.next_ticket_id) - 1,
             "now": self._now(),
+        }
+
+    def _recent_listings(self) -> list:
+        """The newest listings, oldest first, at most VIEW_LISTING_LIMIT."""
+        total = int(self.next_listing_id) - 1
+        first = max(1, total - VIEW_LISTING_LIMIT + 1)
+        out = []
+        for number in range(first, total + 1):
+            raw = self.listings.get(u256(number), "")
+            if raw != "":
+                out.append(json.loads(raw))
+        return out
+
+    def _escrow_strings(self, seller_key: str, now: int) -> dict:
+        escrow = self._escrow(seller_key, now)
+        for key in ("held", "available", "withdrawable_now", "inside_window", "frozen_by_verdict"):
+            escrow[key] = str(int(escrow[key]))
+        return escrow
+
+    @gl.public.view
+    def get_config(self) -> str:
+        return json.dumps(self._config())
+
+    @gl.public.view
+    def market_snapshot(self) -> str:
+        """Config, the newest listings with their verdicts, the contract
+        balance and the escrow of the first few sellers, in one read."""
+        now = self._now()
+        listings = []
+        sellers = []
+        seen = []
+        for listing in self._recent_listings():
+            entry = self._public_listing(listing)
+            verdict = self._verdict(listing["id"])
+            entry["verdict"] = verdict if verdict else None
+            listings.append(entry)
+            seller_key = listing["seller"]
+            if seller_key not in seen and len(seen) < VIEW_SELLER_LIMIT:
+                seen.append(seller_key)
+                sellers.append({"seller": seller_key, "escrow": self._escrow_strings(seller_key, now)})
+        return json.dumps({
+            "config": self._config(),
+            "listings": listings,
+            "contract_balance": str(int(self.balance)),
+            "sellers": sellers,
+        })
+
+    @gl.public.view
+    def recent_activity(self, limit: u256) -> str:
+        """The newest purchases and tickets (newest first), 1-20 of each."""
+        count = int(limit)
+        if count < 1:
+            count = 1
+        if count > VIEW_ROW_LIMIT:
+            count = VIEW_ROW_LIMIT
+        purchases = []
+        number = int(self.next_purchase_id) - 1
+        while number >= 1 and len(purchases) < count:
+            raw = self.purchases.get(u256(number), "")
+            if raw != "":
+                purchases.append(self._public_purchase(json.loads(raw)))
+            number -= 1
+        tickets = []
+        number = int(self.next_ticket_id) - 1
+        while number >= 1 and len(tickets) < count:
+            raw = self.tickets.get(u256(number), "")
+            if raw != "":
+                tickets.append(self._public_ticket(json.loads(raw)))
+            number -= 1
+        return json.dumps({"purchases": purchases, "tickets": tickets, "now": self._now()})
+
+    @gl.public.view
+    def account_overview(self, account: Address) -> str:
+        """Everything one account needs: what it bought, what it sells, which
+        listings it serves as gateway, and its escrow as a seller."""
+        key = self._addr_key(account)
+        now = self._now()
+        access = []
+        selling = []
+        serving = []
+        for listing in self._recent_listings():
+            listing_id = int(listing["id"])
+            if listing["seller"] == key:
+                selling.append(listing_id)
+            if listing["gateway"] == key:
+                serving.append(listing_id)
+            raw = self.access.get(key + ":" + str(listing_id), "")
+            if raw == "":
+                continue
+            rec = json.loads(raw)
+            tickets = []
+            for ticket_id in list(rec.get("tickets", []))[-VIEW_ROW_LIMIT:]:
+                ticket = self._public_ticket(self._ticket(ticket_id))
+                tickets.append({"id": int(ticket["id"]), "state": ticket["state"],
+                                "usable": ticket["usable"], "metered": ticket["metered"]})
+            access.append({
+                "listing_id": listing_id,
+                "model": int(rec["model"]),
+                "unlimited": bool(rec["unlimited"]),
+                "calls_left": int(rec["calls_left"]),
+                "open_tickets": int(rec["open_tickets"]),
+                "consumed": int(rec["consumed"]),
+                "paid": str(int(rec["paid"])),
+                "refunded": str(int(rec["refunded"])),
+                "refundable": str(int(self._refund_plan("0x" + key, listing_id)["total"])),
+                "tickets": tickets,
+            })
+        return json.dumps({
+            "account": key,
+            "access": access,
+            "selling": selling,
+            "serving": serving,
+            "escrow": self._escrow_strings(key, now),
+            "now": now,
         })

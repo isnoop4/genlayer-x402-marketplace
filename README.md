@@ -20,6 +20,106 @@ money: payments sit in escrow, a `MATCH` releases them to the seller, a
 unused portion. No dispute court, no human moderator, no off-chain
 facilitator holding funds.
 
+## Milestone 2 (branch `v2`, not deployed yet)
+
+> The live contract `0x12FEc02F3720EeFCE12430b329a27572dbDebd96` still runs
+> the Milestone 1 rules. Everything in this section is built and tested
+> locally only; nothing here has been sent to studionet.
+
+### What changed
+
+1. **Every listing has its own gateway.** `create_listing` takes the
+   account that serves the listing (and, optionally, the public URL where
+   it answers). `consume_ticket` succeeds only for the gateway of the
+   ticket's own listing. The marketplace-wide gateway and the owner-only
+   `set_gateway` are gone, so any seller can list data and serve it from
+   their own gateway. Passing the zero address means "the seller account
+   serves it".
+2. **Every listing has its own dispute window**, 1 hour to 30 days
+   (0 selects 24 hours). Each purchase stores the window it was bought
+   under.
+3. **Seller updates cannot escape a buyer's window.**
+   - `set_listing_window` applies to purchases made after it. Payments
+     already in escrow keep the window they were bought under, whether the
+     seller shortens or lengthens it.
+   - `set_listing_gateway` takes effect at once for tickets: the old
+     gateway can no longer consume, the new one can, and open tickets stay
+     valid. Because buyers paid while another gateway was serving, the
+     dispute clock of every payment of that listing still in escrow
+     restarts: it is released only by a `MATCH` verdict recorded after the
+     change, or one full window after the change. Changing the gateway can
+     therefore only lengthen a buyer's protection. Changing only the URL
+     restarts nothing. A buyer can always take a reserved call back with
+     `release_ticket`, and refunds work as before.
+4. **No admin.** The deployer is recorded for reference and has no special
+   method.
+5. **Batch views** `market_snapshot()`, `recent_activity(limit)` and
+   `account_overview(account)` answer a page in one read each (studionet
+   allows about 30 requests a minute). Wei amounts in these views are
+   decimal strings.
+6. **Gateway.** A gateway process serves only the listings that name its
+   own account. For any other listing it answers `421` and names the
+   listing's gateway, before it reads a ticket or uses a secret. The 402
+   body carries the listing's gateway account, URL and dispute window.
+   `/listings` marks each listing `served_here`.
+7. **The Pages page is now an app** (`docs/`), mobile first. Without a
+   wallet it is read-only. With an injected wallet (`window.ethereum`) it
+   can buy access or calls, reserve call tickets (the secret is made in the
+   browser and only its sha256 goes on-chain), release a ticket, ask for
+   verification, request a refund, create a listing with its gateway and
+   window, change a listing's gateway or window, and withdraw. Every write
+   is simulated and fee-estimated first, then shown as preparing, confirm
+   in wallet, pending, and finalized or failed with a plain message. The
+   page reads either contract generation; on the Milestone 1 contract the
+   listing-management forms are switched off and say why.
+
+### Tests for this branch
+
+| Suite | Command | Result |
+|---|---|---|
+| Contract lint | `npm run lint` | pass, 28 methods (17 view, 11 write) |
+| Contract (gltest direct mode) | `npm run test:contract` | 30 passed |
+| Gateway, server, rendering, app chain layer | `npm test` | 79 passed, 0 failed |
+
+Focused additions: a wrong gateway is rejected (the seller, the deployer
+and the gateway of another listing included); two listings of one seller
+release on their own windows; shortening a window does not release an
+existing payment sooner; a gateway change voids an earlier `MATCH` for
+release and restarts the clock; only the seller can change a listing; the
+gateway process refuses a listing that names another gateway without
+reading the ticket.
+
+### What is still demo or unverified
+
+- **Not deployed.** No Milestone 2 contract exists on studionet, and
+  validators have not run this code.
+- **Real wallet writes are untested.** The page's flows were exercised in
+  headless Chromium (390 px and 1280 px) against an in-page stand-in for
+  the chain and the wallet, because that browser has no network access.
+  The stand-in checks the page's own logic (states, amounts in wei,
+  arguments, disabled states), not GenLayer. Loading `genlayer-js` 2.2.0
+  from esm.sh in a real browser, a real wallet's network switch, and a
+  real finalized write from the page have not been observed.
+- **No public gateway is running.** A listing's gateway URL is whatever its
+  seller publishes; until one is live, a buyer can pay and reserve but
+  cannot fetch data from the page.
+- **The contract cannot see a silent gateway.** The verdict judges the
+  listing's public source, not whether its gateway answers. A buyer keeps
+  the reserved call (`release_ticket`), but there is no on-chain proof of
+  silence and no refund for it.
+- **A seller's gateway account is trusted by that seller only.** It can
+  consume that listing's open tickets, nothing else. It cannot move money.
+- **Ticket secrets live in the browser's storage.** Clearing site data
+  loses them; the calls can then be released, not used.
+- `deploy/live-check.mjs` targets the Milestone 1 contract and refuses to
+  run against Milestone 2. The recorded checks further down are from the
+  Milestone 1 deployment.
+- There is still no delisting, and the batch views return the newest 60
+  listings only.
+
+The sections below describe the deployed Milestone 1 contract, except the
+API table and the repo layout, which describe this branch.
+
 ## What changed in Milestone 1
 
 1. **Escrow with a dispute window.** Every payment is a purchase held by
@@ -119,7 +219,7 @@ takes one of the 30 bundle calls. Simultaneous requests on one ticket are
 serialised by the gateway and, independently of the gateway, only one
 `consume_ticket` can ever succeed on-chain.
 
-## Tests
+## Tests (Milestone 1, as deployed)
 
 | Suite | Command | Result |
 |---|---|---|
@@ -231,25 +331,27 @@ seller ──withdraw──▶ only released purchases (window passed or MATCH; 
 buyer ──request_refund──▶ unused portion back after MISMATCH/UNREACHABLE
 ```
 
-## Contract API (`contracts/marketplace.py`, 751 lines)
+## Contract API (`contracts/marketplace.py`, 1,027 lines, Milestone 2)
 
 | Method | Kind | Purpose |
 |---|---|---|
-| `create_listing(title, description, data_url, model, price_wei)` | write | list a data product |
+| `create_listing(title, description, data_url, model, price_wei, gateway, gateway_url, dispute_window_seconds)` | write | list a data product with its own gateway and dispute window |
+| `set_listing_gateway(listing_id, gateway, gateway_url)` | write, seller only | new gateway account and / or URL; a new account restarts the dispute clock of held payments |
+| `set_listing_window(listing_id, dispute_window_seconds)` | write, seller only | new window for future purchases only |
 | `buy_access(listing_id)` | write, payable | paywall / subscription purchase, held in escrow |
 | `buy_credits(listing_id, credits)` | write, payable | metered purchase, held in escrow |
 | `reserve_calls(listing_id, commitments)` | write | reserve up to 20 calls; returns ticket ids |
-| `consume_ticket(ticket_id, secret)` | write, gateway only | consume one ticket; checks `sha256(secret)` |
+| `consume_ticket(ticket_id, secret)` | write, the listing's gateway only | consume one ticket; checks `sha256(secret)` |
 | `release_ticket(ticket_id)` | write, buyer only | give an open ticket's call back |
 | `verify_delivery(listing_id)` | write, non-deterministic | fetch source, LLM verdict, consensus |
 | `request_refund(listing_id)` | write | unused portion back after MISMATCH / UNREACHABLE |
 | `withdraw()` | write | pay out released purchases to the seller |
-| `set_gateway(address)` | write, owner only | register the gateway account |
 | `get_listing`, `list_listings`, `listing_count` | view | catalogue |
 | `get_access`, `has_access`, `get_purchase`, `refundable` | view | buyer state |
 | `get_ticket`, `find_ticket` | view | ticket state (`usable` flag) |
 | `get_verdict` | view | latest verdict of a listing |
 | `seller_escrow`, `seller_balance`, `contract_balance`, `get_config` | view | escrow breakdown and settings |
+| `market_snapshot`, `recent_activity`, `account_overview` | view | one-read page data (wei as strings) |
 
 ## Run it
 
@@ -271,7 +373,8 @@ npm test
 # demo mode (no contract): 402 answers only, never releases data
 node gateway/server.js
 
-# against the contract; the key must belong to the account registered with set_gateway
+# against the contract; the key must belong to the account a listing names as its gateway
+# (Milestone 2: per listing; the deployed Milestone 1 contract: the account set with set_gateway)
 CONTRACT_ADDRESS=0x12FEc02F3720EeFCE12430b329a27572dbDebd96 GATEWAY_PRIVATE_KEY=0x… node gateway/server.js
 ```
 
@@ -290,7 +393,7 @@ Routes: `/` page, `/listings`, `/ticket/:ticketId`, `/data/:id`,
 ### 3. Deploy
 
 ```bash
-PRIVATE_KEY=0x… node deploy/deploy.mjs      # DISPUTE_WINDOW_SECONDS defaults to 86400
+PRIVATE_KEY=0x… GATEWAY_ADDRESS=0x… node deploy/deploy.mjs      # GATEWAY_URL optional; DISPUTE_WINDOW_SECONDS defaults to 86400
 ```
 
 Deploys, reads the contract address from the deploy transaction's
@@ -326,23 +429,25 @@ gateway/chain.js           studionet adapter (genlayer-js 2.x, fee-aware writes)
 gateway/server.js          HTTP server (plain Node http)
 gateway/client.mjs         make a secret; ticket request from a terminal
 frontend/index.html        gateway page; frontend/app.js its script
-docs/index.html            static Pages demo (live read, recorded fallback)
-docs/render.js             the only code that renders untrusted text
-docs/app.js                page logic: live read from the contract, recorded fallback
+docs/index.html            the Pages app (read-only without a wallet, recorded fallback)
+docs/render.js             shared rendering of untrusted text (textContent only)
+docs/app.js                page logic: tabs, wallet, forms, transaction states
+docs/chain.js              contract reads for both generations, fee-aware writes, wallet connection
 docs/live.js               the live read: one call at a time, retries, all-or-nothing per section
 docs/recorded.json         timeline, checks and the recorded state snapshot shown when the live read fails
 tools/build-recorded.mjs   regenerates docs/recorded.json from deployment.json and live-check-results.json
 tools/snapshot.mjs         read-only: stores the contract's public state in docs/recorded.json as the fallback snapshot
-tests/test_marketplace.py  21 direct-mode contract tests (gltest)
+tests/test_marketplace.py  30 direct-mode contract tests (gltest)
+tests/chain.test.mjs       the app's chain layer: parsing, state shape, write states, wallet connection
 tests/gateway.test.mjs     ticket ownership, replay, failed + concurrent consumption
 tests/server.test.mjs      HTTP-level checks against the real server
 tests/render.test.mjs      injected markup (strict fake DOM + source scan)
 tests/browser/             real-browser injected-markup check (not re-run for this milestone)
 deploy/lib.mjs             shared fee-aware helpers
 deploy/deploy.mjs          deploy + seed
-deploy/interact.mjs        state / buy / reserve / ticket / release / verify / refund / withdraw / set-gateway
+deploy/interact.mjs        state / buy / reserve / ticket / release / verify / refund / withdraw / set-gateway / set-window
 deploy/buy_credits.mjs     buy metered credits
-deploy/live-check.mjs      the live run above
+deploy/live-check.mjs      the Milestone 1 live run above (does not run against Milestone 2)
 deployment.json            Milestone 1 deployment record
 live-check-results.json    Milestone 1 live run, 20 of 20 (public data only)
 live-check-*.json          records of the superseded contract's runs (2026-11-27/28)

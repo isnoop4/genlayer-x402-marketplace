@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { createGateway, commitmentOf, headerSafe, isPublicHttpUrl, x402Body } from "../gateway/core.js";
+import { addressKey, createGateway, commitmentOf, headerSafe, isPublicHttpUrl, publicGatewayUrl, x402Body } from "../gateway/core.js";
 
 const CONTRACT = "0x00000000000000000000000000000000000000c1";
 const PAYWALL = { id: 1, title: "BTC", model: 0, price_wei: "1000000000000000000", data_url: "https://example.com/btc" };
@@ -426,4 +426,100 @@ test("the 402 body never contains a secret and names the contract", () => {
   const body = x402Body({ listing: METERED, contract: CONTRACT, chainId: 61999, gatewayId: "https://gateway.test" });
   assert.equal(body.accepts[0].extra.contract, CONTRACT);
   assert.equal(body.accepts[0].network, "eip155:61999");
+});
+
+// ------------------------------------------- milestone 2: per-listing gateway
+const GW_A = "0x" + "a1".repeat(20);
+const GW_B = "0x" + "b2".repeat(20);
+const MINE = { ...METERED, gateway: "a1".repeat(20), gateway_url: "https://a.gateway.test", dispute_window: 7200 };
+const THEIRS = { ...METERED, gateway: "b2".repeat(20), gateway_url: "https://b.gateway.test", dispute_window: 86400 };
+
+test("a listing that names this gateway is served as before", async () => {
+  const chain = fakeChain();
+  const { secrets, ids } = meteredBuyer(chain, 1, 1);
+  const { gw } = setup(chain, { deps: { gatewayAddress: async () => GW_A.toUpperCase().replace("0X", "0x") } });
+  assert.equal(await gw.servesListing(MINE), true);
+  const out = await gw.handleData({ listing: MINE, headers: hdr(ids[0], secrets[0]) });
+  assert.equal(out.status, 200);
+  assert.ok(released(out));
+  assert.deepEqual(chain.consumed, [ids[0]]);
+});
+
+test("a listing that names ANOTHER gateway -> 421, no chain read, no fetch, nothing consumed", async () => {
+  const chain = fakeChain();
+  const { secrets, ids } = meteredBuyer(chain, 1, 1);
+  let reads = 0;
+  const real = chain.getTicket; chain.getTicket = async (id) => { reads += 1; return real(id); };
+  const { gw, upstream } = setup(chain, { deps: { gatewayAddress: () => GW_A } });
+  assert.equal(await gw.servesListing(THEIRS), false);
+  for (const headers of [hdr(ids[0], secrets[0]), {}, { "x-payment": "0x" + "ab".repeat(32) }]) {
+    const out = await gw.handleData({ listing: THEIRS, headers });
+    assert.equal(out.status, 421);
+    assert.ok(!released(out));
+    assert.match(out.headers["X-Gen402-Reason"], /served by gateway 0xb2b2/);
+    assert.deepEqual(out.body.listingGateway, { account: GW_B, url: "https://b.gateway.test" });
+    assert.equal(out.body.thisGateway, GW_A);
+    assert.ok(!JSON.stringify(out).includes(secrets[0].slice(2)), "the secret is never echoed");
+  }
+  assert.equal(reads, 0);
+  assert.equal(upstream.fetched, 0);
+  assert.deepEqual(chain.attempts, []);
+  assert.equal(chain.tickets.get(ids[0]).state, "OPEN");
+});
+
+test("a listing with no gateway on-chain, or an unreadable own account -> 502, nothing consumed", async () => {
+  const chain = fakeChain();
+  const { secrets, ids } = meteredBuyer(chain, 1, 1);
+  const a = setup(chain, { deps: { gatewayAddress: () => GW_A } });
+  for (const listing of [METERED, { ...METERED, gateway: "nope" }, { ...METERED, gateway: null }]) {
+    const out = await a.gw.handleData({ listing, headers: hdr(ids[0], secrets[0]) });
+    assert.equal(out.status, 502);
+    assert.match(out.headers["X-Gen402-Reason"], /names no gateway account/);
+  }
+  const b = setup(chain, { deps: { gatewayAddress: async () => { throw new Error("rpc down\r\nX-Evil: 1"); } } });
+  const out = await b.gw.handleData({ listing: MINE, headers: hdr(ids[0], secrets[0]) });
+  assert.equal(out.status, 502);
+  assert.match(out.headers["X-Gen402-Reason"], /^[\x20-\x7e]+$/);
+  assert.deepEqual(chain.attempts, []);
+});
+
+test("a gateway without a key still answers 402 for any listing and refuses tickets with 503", async () => {
+  const chain = fakeChain({ hasKey: false });
+  const { secrets, ids } = meteredBuyer(chain, 1, 1);
+  const { gw } = setup(chain); // default gatewayAddress: () => null
+  assert.equal((await gw.handleData({ listing: THEIRS, headers: {} })).status, 402);
+  const out = await gw.handleData({ listing: THEIRS, headers: hdr(ids[0], secrets[0]) });
+  assert.equal(out.status, 503);
+  assert.deepEqual(chain.attempts, []);
+});
+
+test("the contract's own refusal of a wrong gateway is reported as a rejection, no data", async () => {
+  const chain = fakeChain();
+  const { secrets, ids } = meteredBuyer(chain, 1, 1);
+  chain.consumeTicket = async () => ({ finalized: false, success: false, rejected: true, reason: "consume_ticket simulation failed (Only the gateway of this listing can consume its tickets)" });
+  const { gw } = setup(chain, { deps: { gatewayAddress: () => GW_A } });
+  const out = await gw.handleData({ listing: MINE, headers: hdr(ids[0], secrets[0]) });
+  assert.equal(out.status, 401);
+  assert.match(out.headers["X-Gen402-Reason"], /Only the gateway of this listing/);
+  assert.ok(!released(out));
+});
+
+test("the 402 body names the listing's own gateway account, URL and dispute window", () => {
+  const body = x402Body({ listing: THEIRS, contract: CONTRACT, chainId: 61999, gatewayId: "https://fallback.test" });
+  const extra = body.accepts[0].extra;
+  assert.equal(extra.gateway, "https://b.gateway.test");
+  assert.equal(extra.gatewayAccount, GW_B);
+  assert.equal(extra.disputeWindowSeconds, 86400);
+  const old = x402Body({ listing: { ...METERED, gateway_url: "javascript:alert(1)" }, contract: CONTRACT, chainId: 61999, gatewayId: "https://fallback.test" }).accepts[0].extra;
+  assert.equal(old.gateway, "https://fallback.test");
+  assert.equal(old.gatewayAccount, null);
+  assert.equal(old.disputeWindowSeconds, null);
+});
+
+test("addressKey and publicGatewayUrl accept only what they should", () => {
+  assert.equal(addressKey("0x" + "AB".repeat(20)), "ab".repeat(20));
+  assert.equal(addressKey("ab".repeat(20)), "ab".repeat(20));
+  for (const bad of [null, undefined, 5, "", "0x1234", "zz".repeat(20), "ab".repeat(21)]) assert.equal(addressKey(bad), null);
+  assert.equal(publicGatewayUrl("https://gw.example.org"), "https://gw.example.org");
+  for (const bad of [null, "", "javascript:alert(1)", "ftp://x", "not a url"]) assert.equal(publicGatewayUrl(bad), null);
 });

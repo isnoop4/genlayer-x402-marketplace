@@ -69,3 +69,11 @@ test("HTTP: page and scripts are served with a CSP that forbids inline script", 
   assert.ok(!/<script>(?!\s*<\/script>)/.test(html), "page has an inline script block");
   for (const f of ["/render.js", "/app.js"]) assert.equal((await fetch(BASE + f)).status, 200);
 });
+
+test("HTTP: /listings reports which listings this gateway serves; no key means no gateway account", async () => {
+  const j = await (await fetch(`${BASE}/listings`)).json();
+  assert.equal(j.gatewayAccount, null);
+  assert.equal(j.ticketsEnabled, false);
+  assert.ok(j.listings.length >= 3);
+  for (const l of j.listings) assert.equal(typeof l.served_here, "boolean");
+});

@@ -19,11 +19,15 @@
 //                        data/listings.json: it answers 402 with the price
 //                        and releases no data at all.
 //   RPC_URL              default https://studio.genlayer.com/api
-//   GATEWAY_PRIVATE_KEY  throwaway studionet key of the account registered
-//                        with set_gateway(). Required to consume tickets:
-//                        without it every data request is refused. Needs a
-//                        little GEN for protocol fees. Read from the
-//                        environment only. Never commit it.
+//   GATEWAY_PRIVATE_KEY  studionet key of this gateway's own account. A
+//                        seller names that account as the gateway of a
+//                        listing (create_listing / set_listing_gateway); this
+//                        process serves only those listings and answers 421
+//                        for the rest. Required to consume tickets: without
+//                        it every data request is refused. Needs a little
+//                        GEN for protocol fees. Use a dedicated key, never a
+//                        wallet that holds funds. Read from the environment
+//                        only. Never commit it.
 //   GATEWAY_ID           public origin of this gateway (default
 //                        http://localhost:<PORT>).
 import http from "node:http";
@@ -63,6 +67,7 @@ const gateway = createGateway({
   chainId: CHAIN_ID,
   gatewayId: GATEWAY_ID,
   demoMode: DEMO,
+  gatewayAddress: async () => (DEMO || !GATEWAY_PRIVATE_KEY ? null : (await getChain()).gatewayAddress),
   chain: {
     getTicket: async (id) => (await getChain()).getTicket(id),
     canConsume: () => Boolean(GATEWAY_PRIVATE_KEY),
@@ -70,7 +75,7 @@ const gateway = createGateway({
   },
   fetchUpstream: async (url) => {
     const r = await fetch(url, {
-      headers: { "User-Agent": "Gen402-gateway/3.0", Accept: "application/json" },
+      headers: { "User-Agent": "Gen402-gateway/4.0", Accept: "application/json" },
       redirect: "error",
       signal: AbortSignal.timeout(20000),
     });
@@ -154,14 +159,19 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (url.pathname === "/listings") {
+      const all = await getListings({ withVerdicts: true });
+      const account = DEMO || !GATEWAY_PRIVATE_KEY ? null : (await getChain()).gatewayAddress;
+      const listings = [];
+      for (const l of all) listings.push({ ...l, served_here: await gateway.servesListing(l) });
       return send(res, 200, {
         contract: CONTRACT_ADDRESS,
         explorer: CONTRACT_ADDRESS ? `${EXPLORER}/${CONTRACT_ADDRESS}` : null,
         chainId: CHAIN_ID,
         demoMode: DEMO,
         gateway: GATEWAY_ID,
+        gatewayAccount: account,
         ticketsEnabled: !DEMO && Boolean(GATEWAY_PRIVATE_KEY),
-        listings: await getListings({ withVerdicts: true }),
+        listings,
       });
     }
 

@@ -1,0 +1,556 @@
+{
+  "note": "Recorded from deployment.json and live-check-results.json by tools/build-recorded.mjs.",
+  "network": "studionet",
+  "chainId": 61999,
+  "contract": "0x12FEc02F3720EeFCE12430b329a27572dbDebd96",
+  "deployer": "0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399",
+  "deployedAt": "2026-11-30T17:19:16.142Z",
+  "disputeWindowSeconds": 86400,
+  "listings": [
+    {
+      "id": 1,
+      "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+      "title": "BTC Price Snapshot",
+      "description": "Live Bitcoin price in USD from the CoinGecko public API (simple price endpoint). Returns the current BTC/USD price as JSON.",
+      "data_url": "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd",
+      "model": 0,
+      "price_wei": "1000000000000000000"
+    },
+    {
+      "id": 2,
+      "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+      "title": "Jakarta Weather Now",
+      "description": "Current weather in Jakarta, Indonesia from the Open-Meteo public API: temperature, humidity, weather code and wind speed.",
+      "data_url": "https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.8&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+      "model": 1,
+      "price_wei": "100000000000000000"
+    },
+    {
+      "id": 3,
+      "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+      "title": "Top Crypto Market Brief",
+      "description": "Top-2 crypto market-cap brief (Bitcoin and Ethereum) from the CoinGecko public markets API: current price, market cap and 24h change.",
+      "data_url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum&order=market_cap_desc&per_page=2&page=1",
+      "model": 2,
+      "price_wei": "2000000000000000000"
+    }
+  ],
+  "liveCheckStartedAt": "2026-11-30T17:19:39.895Z",
+  "checks": [
+    {
+      "name": "escrow: seller withdraw inside the dispute window",
+      "expect": "refused; 1.3 GEN stays held, nothing withdrawable",
+      "pass": true,
+      "http": null
+    },
+    {
+      "name": "tickets: reservation deducted the calls on-chain",
+      "expect": "listing #2: 3 credits -> 1 left, 2 open tickets",
+      "pass": true,
+      "http": null
+    },
+    {
+      "name": "no ticket",
+      "expect": "402 with the x402 price, no data",
+      "pass": true,
+      "http": 402
+    },
+    {
+      "name": "first flow: the buyer's real purchase tx hash + address, no ticket",
+      "expect": "402, no data",
+      "pass": true,
+      "http": 402
+    },
+    {
+      "name": "ticket of another buyer: attacker presents the buyer's (public) ticket id with their own secret",
+      "expect": "401, no data, ticket still OPEN",
+      "pass": true,
+      "http": 401
+    },
+    {
+      "name": "ticket of another buyer: attacker with no credits tries to reserve a ticket",
+      "expect": "refused by the contract",
+      "pass": true,
+      "http": null
+    },
+    {
+      "name": "gateway without a key",
+      "expect": "503, no data, ticket still OPEN",
+      "pass": true,
+      "http": 503
+    },
+    {
+      "name": "ticket request #1 (metered)",
+      "expect": "200 with data only after consume_ticket is FINALIZED; ticket CONSUMED",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "replay: the same ticket and secret again",
+      "expect": "401, no data",
+      "pass": true,
+      "http": 401
+    },
+    {
+      "name": "replay on-chain: consume_ticket for the consumed ticket sent directly by the gateway account",
+      "expect": "refused by the contract",
+      "pass": true,
+      "http": null
+    },
+    {
+      "name": "concurrent: 3 simultaneous requests with ONE reserved ticket",
+      "expect": "exactly one served; 1 unreserved credit untouched",
+      "pass": true,
+      "http": null
+    },
+    {
+      "name": "paywall-once: free ticket on listing #1",
+      "expect": "200 with data after a FINALIZED consumption; access still unlimited",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "bad listing #4: one of the 3 reserved calls is consumed",
+      "expect": "200 (the gateway serves what the seller's URL returns)",
+      "pass": true,
+      "http": 200
+    },
+    {
+      "name": "verify_delivery(4)",
+      "expect": "validators agree on MISMATCH or UNREACHABLE",
+      "pass": true,
+      "http": null
+    },
+    {
+      "name": "escrow: the seller of the bad listing tries to withdraw before the buyer asks for a refund",
+      "expect": "refused; 0.4 GEN frozen by the verdict",
+      "pass": true,
+      "http": null
+    },
+    {
+      "name": "partial refund: 4 credits bought, 1 consumed -> refund of the 3 unused (2 open tickets + 1 credit)",
+      "expect": "refund 0.3 GEN; seller keeps 0.1 GEN; open tickets voided",
+      "pass": true,
+      "http": null
+    },
+    {
+      "name": "a ticket voided by the refund",
+      "expect": "402, no data",
+      "pass": true,
+      "http": 402
+    },
+    {
+      "name": "second refund request",
+      "expect": "refused by the contract (nothing left to refund)",
+      "pass": true,
+      "http": null
+    },
+    {
+      "name": "the bad listing's seller withdraws the price of the one delivered call",
+      "expect": "0.1 GEN paid out, nothing left",
+      "pass": true,
+      "http": null
+    },
+    {
+      "name": "escrow: MATCH verdict on listing #1 releases that purchase before the window ends",
+      "expect": "seller withdraws exactly 1 GEN; listing #2's 0.3 GEN stays held",
+      "pass": true,
+      "http": null
+    }
+  ],
+  "activity": [
+    {
+      "label": "Deploy the milestone-1 contract",
+      "tx": "0x3a3e48574a47aee818fa2e2ecb8787b022e8788c6ebb3ffd73a586656ae11043",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "create_listing #1 — BTC Price Snapshot",
+      "tx": "0x1c3ed26d01f8b27627e0a1dc7d09ad2ec049c5918ea2151c1a2be7c5100044e9",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "create_listing #2 — Jakarta Weather Now",
+      "tx": "0xe671ebcc06ecb87ae529fd25199118540648398d6d9d096350b2e681bd45197b",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "create_listing #3 — Top Crypto Market Brief",
+      "tx": "0x3af2e5bf625916375e537ccf7f3ce467e226f75f9e017cf14c744ee180c617b8",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "set_gateway (owner)",
+      "tx": "0x02bf6bc4dece678834313a297d6b0902bb254137b81b8879b0e7fe3638f6f3a5",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "create_listing #4 (second seller, wrong source on purpose)",
+      "tx": "0xa3540a4804f85c7defff7b4a6cf63bf32f89bf9e2227648a9c2ac0f56df35949",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "buy_access(1) 1 GEN (buyer)",
+      "tx": "0xc0c5f58a48422620d417a7a638c350dcf64ef432b7abea9021c3136b92b24d52",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "buy_credits(2, 3) 0.3 GEN (buyer)",
+      "tx": "0x55738dc2377f260fee16ae55bfe9524d39df60368fc7a9f5ad71f672b0f3db11",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "buy_credits(4, 4) 0.4 GEN (buyer)",
+      "tx": "0xf1cd8a77da898ebb5dfa622a0b24ddb53f4de479e0a6f30d6e5ffaa92a75a8b8",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "withdraw inside the window (owner/seller) — must be refused",
+      "tx": "0x946752a1d155bcb20e5001faea0b1f12ccc33f4c8acb650f6f8c0e51bcbfaa1d",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_ERROR",
+      "refused": true
+    },
+    {
+      "label": "reserve_calls(2, 2 commitments) (buyer)",
+      "tx": "0x75589f8f359de48be97abf1f07aefa2b77d58c21d15b19680a10dcebbb58afd0",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "reserve_calls(1, 1 commitment) (buyer, paywall)",
+      "tx": "0xe7ba98633c79ce8b8052e6806a0b523f69578522bcaa9ae5eca71971857435b9",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "reserve_calls(4, 3 commitments) (buyer)",
+      "tx": "0x15106fcc61e492d8929f2ec41fc93011b797e7b69ea156cb3b52f8944207d2cc",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "reserve_calls(2) by the attacker — must be refused",
+      "tx": "0x4f4c1396a80d9b544c9080350fe6bc25c4977254e9a0ceca3ad204438ba60344",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_ERROR",
+      "refused": true
+    },
+    {
+      "label": "consume_ticket replay (gateway account) — must be refused",
+      "tx": "0x2ec6f470ff7333afc4fa8b8154d1bb742f0b0c37e49d423fd8b0e406a854b7c8",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_ERROR",
+      "refused": true
+    },
+    {
+      "label": "verify_delivery(4) (buyer pays the fee)",
+      "tx": "0xa9763ecb07ef7d7b943a0e9055d394db89389a4221294b0f7394728449952270",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "withdraw by the bad listing's seller — must be refused",
+      "tx": "0x2e20698fdcaf3426cc9d06c92c6469df5fccab6b423945e31307974e4c32f6c8",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_ERROR",
+      "refused": true
+    },
+    {
+      "label": "request_refund(4) (buyer)",
+      "tx": "0x6a18a3f96259ee1506a4ed3fb83da166cb8bfeb69ba367ec7b60f94d5b8851e6",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "request_refund again — must be refused",
+      "tx": "0xead7f892b7700615c10cb6a0e49dc8af8ef228eac87de227c0645e2415590dd0",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_ERROR",
+      "refused": true
+    },
+    {
+      "label": "withdraw 0.1 GEN (bad listing's seller)",
+      "tx": "0x2da74f1103f3da27df6121e1991fa4e59f860a75b7c6d2dbb3c0a585aa8695ef",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "verify_delivery(1) (buyer pays the fee)",
+      "tx": "0x4e610e10fb3e99bf93ad24c75e1440377c35a3e0aa0a5842c60f4a7d9d624536",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "withdraw after MATCH on listing #1 (owner/seller)",
+      "tx": "0xe7ded94e1ecee874c7e50957e9f07b3e0b4c82657be30d1fa47af1745d1589a1",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "consume_ticket — ticket request #1 (metered)",
+      "tx": "0xe4c572d8efe5c5dab6efd9a3bbca943e8f52e38bbcc95bcdd02bbc30e93b7bb3",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "consume_ticket — concurrent: 3 simultaneous requests with ONE reserved ticket",
+      "tx": "0x60ee72939ad3eaab6c99fe0b677639b832c92528771cd5676135302936588499",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "consume_ticket — paywall-once: free ticket on listing #1",
+      "tx": "0xa8da86eedf03a23b1a844011774b1bd548b4819a6ff636052e59250b93aa0005",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    },
+    {
+      "label": "consume_ticket — bad listing #4: one of the 3 reserved calls is consumed",
+      "tx": "0x20af6b96b2af1ddc3b9cc104f337905a59240f9dbbd83790ad6468dda236d8ee",
+      "status": "FINALIZED",
+      "execution": "FINISHED_WITH_RETURN",
+      "refused": false
+    }
+  ],
+  "snapshot": {
+    "readAt": "2026-11-30T17:48:48.985Z",
+    "config": {
+      "version": "milestone-1",
+      "owner": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+      "gateway": "88321adb863bd4a07a39e04305bb9ffb00e3c3ac",
+      "dispute_window_seconds": 86400,
+      "subscription_calls": 30,
+      "max_tickets_per_reserve": 20,
+      "listings": 4,
+      "purchases": 3,
+      "tickets": 6,
+      "now": 1796060929
+    },
+    "contract_balance": "300000000000000000",
+    "listings": [
+      {
+        "id": 1,
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "title": "BTC Price Snapshot",
+        "description": "Live Bitcoin price in USD from the CoinGecko public API (simple price endpoint). Returns the current BTC/USD price as JSON.",
+        "data_url": "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd",
+        "model": 0,
+        "price_wei": "1000000000000000000"
+      },
+      {
+        "id": 2,
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "title": "Jakarta Weather Now",
+        "description": "Current weather in Jakarta, Indonesia from the Open-Meteo public API: temperature, humidity, weather code and wind speed.",
+        "data_url": "https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.8&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+        "model": 1,
+        "price_wei": "100000000000000000"
+      },
+      {
+        "id": 3,
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "title": "Top Crypto Market Brief",
+        "description": "Top-2 crypto market-cap brief (Bitcoin and Ethereum) from the CoinGecko public markets API: current price, market cap and 24h change.",
+        "data_url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum&order=market_cap_desc&per_page=2&page=1",
+        "model": 2,
+        "price_wei": "2000000000000000000"
+      },
+      {
+        "id": 4,
+        "seller": "d441d9a40741594c643fc0ec34a4924093e480af",
+        "title": "Gold Spot Price in IDR",
+        "description": "Daily gold spot price per gram in Indonesian rupiah (IDR) with the 24h change, as JSON.",
+        "data_url": "https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.8&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+        "model": 1,
+        "price_wei": "100000000000000000"
+      }
+    ],
+    "verdicts": {
+      "1": {
+        "verdict": "MATCH",
+        "confidence": 95,
+        "reason": "The source is a valid JSON response in the CoinGecko simple price format, containing {\"bitcoin\":{\"usd\":58986}}, which is the current BTC/USD price the listing promises.",
+        "checked_by": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "at": 1796060644
+      },
+      "2": null,
+      "3": null,
+      "4": {
+        "verdict": "MISMATCH",
+        "confidence": 99,
+        "reason": "The source contains live weather data for Jakarta, not gold prices in IDR or a 24-hour price change.",
+        "checked_by": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "at": 1796060275
+      }
+    },
+    "escrow": [
+      {
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "escrow": {
+          "held": 300000000000000000,
+          "available": 0,
+          "withdrawable_now": 0,
+          "inside_window": 300000000000000000,
+          "frozen_by_verdict": 0,
+          "open_purchases": 1,
+          "next_release_at": 1796145775,
+          "now": 1796060947
+        }
+      },
+      {
+        "seller": "d441d9a40741594c643fc0ec34a4924093e480af",
+        "escrow": {
+          "held": 0,
+          "available": 0,
+          "withdrawable_now": 0,
+          "inside_window": 0,
+          "frozen_by_verdict": 0,
+          "open_purchases": 0,
+          "next_release_at": 0,
+          "now": 1796060950
+        }
+      }
+    ],
+    "purchases": [
+      {
+        "id": 3,
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "listing_id": 4,
+        "seller": "d441d9a40741594c643fc0ec34a4924093e480af",
+        "amount": 400000000000000000,
+        "units": 1,
+        "used": 1,
+        "at": 1796059437,
+        "state": "REFUNDED",
+        "refunded": 300000000000000000
+      },
+      {
+        "id": 2,
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "listing_id": 2,
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "amount": 300000000000000000,
+        "units": 3,
+        "used": 2,
+        "at": 1796059375,
+        "state": "HELD",
+        "refunded": 0
+      },
+      {
+        "id": 1,
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "listing_id": 1,
+        "seller": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "amount": 1000000000000000000,
+        "units": 0,
+        "used": 0,
+        "at": 1796059317,
+        "state": "RELEASED",
+        "refunded": 0,
+        "released_at": 1796060714
+      }
+    ],
+    "tickets": [
+      {
+        "id": 6,
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "listing_id": 4,
+        "commit": "d9a131890d8407e3e9d2552b4563744f30e3bb320b62bc9f2452519bf13b7703",
+        "state": "OPEN",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796059679,
+        "usable": false
+      },
+      {
+        "id": 5,
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "listing_id": 4,
+        "commit": "244452d3a6bbecd1167be8c96eb2a1340698e64576cf140d19dbbad1b14c52ce",
+        "state": "OPEN",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796059679,
+        "usable": false
+      },
+      {
+        "id": 4,
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "listing_id": 4,
+        "commit": "862b99a010d24e07dd7a94fd5c179f440b4468a00e66b33c35b0519fb842a7b8",
+        "state": "CONSUMED",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796059679,
+        "consumed_at": 1796060207,
+        "usable": false
+      },
+      {
+        "id": 3,
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "listing_id": 1,
+        "commit": "8db99ae1497b65df22f04567ec7ce08b92c914b8808bf47aca3fe566c7ed0950",
+        "state": "CONSUMED",
+        "metered": false,
+        "epoch": 0,
+        "at": 1796059619,
+        "consumed_at": 1796060146,
+        "usable": false
+      },
+      {
+        "id": 2,
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "listing_id": 2,
+        "commit": "06f4f906460f493f05b950921a4673e925333a109c51916356e5d107d49293c2",
+        "state": "CONSUMED",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796059560,
+        "consumed_at": 1796060084,
+        "usable": false
+      },
+      {
+        "id": 1,
+        "buyer": "b67794f9cb939b09e897b5dddf4ea9481c7e55ab",
+        "listing_id": 2,
+        "commit": "4d8d619c57922d4b141cc5e54f72a7fcecea22fa9d8e8ea64676b69af4f40240",
+        "state": "CONSUMED",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796059560,
+        "consumed_at": 1796059926,
+        "usable": false
+      }
+    ]
+  }
+}

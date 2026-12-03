@@ -605,8 +605,12 @@ function renderRecordedBlock() {
   R.renderChecks(document, $("checks"), recorded.checks, 6);
   const passed = recorded.checks.filter((c) => c.pass === true).length;
   $("checks-note").textContent = passed + " of " + recorded.checks.length + " checks pass";
-  $("recorded-note").textContent = "A scripted end-to-end run against this contract with test accounts"
-    + (recorded.liveCheckStartedAt ? ", started " + stamp(recorded.liveCheckStartedAt) : "") + ". It is a record of that run, not live data.";
+  const onTest = typeof recorded.testInstance === "string" && /^0x[0-9a-fA-F]{40}$/.test(recorded.testInstance);
+  $("recorded-note").textContent = "A scripted end-to-end run with test accounts"
+    + (recorded.liveCheckStartedAt ? ", started " + stamp(recorded.liveCheckStartedAt) : "")
+    + (onTest ? ". Rows marked \"Test instance\" ran against a second copy of this contract (" + recorded.testInstance + "), so that scripted listings stay off the marketplace; the other rows ran against this contract"
+      : ", against this contract")
+    + ". It is a record of that run, not live data.";
 }
 
 function renderWallet() {

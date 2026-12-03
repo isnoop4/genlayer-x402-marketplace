@@ -111,9 +111,11 @@ reading the ticket.
   consume that listing's open tickets, nothing else. It cannot move money.
 - **Ticket secrets live in the browser's storage.** Clearing site data
   loses them; the calls can then be released, not used.
-- `deploy/live-check.mjs` targets the Milestone 1 contract and refuses to
-  run against Milestone 2. The recorded checks further down are from the
-  Milestone 1 deployment.
+- Milestone 2 is not deployed yet. `deploy/live-check-v2.mjs` (the
+  Milestone 2 live check) has only been dry-run offline against the contract
+  in direct mode; it has not run on studionet. `deploy/live-check.mjs`
+  targets the Milestone 1 contract and refuses to run against Milestone 2.
+  The recorded checks further down are from the Milestone 1 deployment.
 - There is still no delisting, and the batch views return the newest 60
   listings only.
 
@@ -393,8 +395,12 @@ Routes: `/` page, `/listings`, `/ticket/:ticketId`, `/data/:id`,
 ### 3. Deploy
 
 ```bash
-PRIVATE_KEY=0x… GATEWAY_ADDRESS=0x… node deploy/deploy.mjs      # GATEWAY_URL optional; DISPUTE_WINDOW_SECONDS defaults to 86400
+PRIVATE_KEY=0x… EXPECTED_DEPLOYER=0x… GATEWAY_ADDRESS=seller node deploy/deploy.mjs   # or GATEWAY_ADDRESS=0x<gateway account>
+PRIVATE_KEY=0x… EXPECTED_DEPLOYER=0x… INSTANCE=test node deploy/deploy.mjs           # second, labelled test instance
 ```
+
+The deploy refuses to send anything unless the key belongs to
+`EXPECTED_DEPLOYER`. Full order and environment: [`deploy/RUNBOOK-v2.md`](deploy/RUNBOOK-v2.md).
 
 Deploys, reads the contract address from the deploy transaction's
 `to_address`, seeds the 3 listings from `data/listings.json` and writes
@@ -404,7 +410,8 @@ written to disk.
 ### 4. Live check
 
 ```bash
-CONTRACT=0x… OWNER_PRIVATE_KEY=0x… node deploy/live-check.mjs
+CONTRACT=0x… TEST_CONTRACT=0x… node deploy/live-check-v2.mjs    # Milestone 2: no key, throwaway accounts, resumable
+CONTRACT=0x… OWNER_PRIVATE_KEY=0x… node deploy/live-check.mjs  # Milestone 1 (historical)
 ```
 
 ## x402 note
@@ -435,16 +442,24 @@ docs/app.js                page logic: tabs, wallet, forms, transaction states
 docs/chain.js              contract reads for both generations, fee-aware writes, wallet connection
 docs/live.js               the live read: one call at a time, retries, all-or-nothing per section
 docs/recorded.json         timeline, checks and the recorded state snapshot shown when the live read fails
-tools/build-recorded.mjs   regenerates docs/recorded.json from deployment.json and live-check-results.json
-tools/snapshot.mjs         read-only: stores the contract's public state in docs/recorded.json as the fallback snapshot
+tools/build-recorded.mjs   regenerates docs/recorded.json from deployment.json, live-check-results.json and the snapshot
+tools/snapshot.mjs         read-only, 2 batch reads: stores the contract's public state in docs/recorded.json as the fallback snapshot
 tests/test_marketplace.py  30 direct-mode contract tests (gltest)
 tests/chain.test.mjs       the app's chain layer: parsing, state shape, write states, wallet connection
 tests/gateway.test.mjs     ticket ownership, replay, failed + concurrent consumption
 tests/server.test.mjs      HTTP-level checks against the real server
 tests/render.test.mjs      injected markup (strict fake DOM + source scan)
 tests/browser/             real-browser injected-markup check (not re-run for this milestone)
-deploy/lib.mjs             shared fee-aware helpers
-deploy/deploy.mjs          deploy + seed
+deploy/lib.mjs             shared fee-aware helpers (interact / Milestone 1 scripts)
+deploy/v2-helpers.mjs      pure helpers: request pacing + rate-limit stop, send-once journal, payout proofs, recorded.json builders
+deploy/studio-chain.mjs    studionet adapter (genlayer-js, fee-aware) behind those helpers
+deploy/deploy.mjs          deploy + seed; checks EXPECTED_DEPLOYER first; INSTANCE=test for the test instance; resumable
+deploy/live-check-v2.mjs   Milestone 2 live check (not run on studionet yet)
+deploy/RUNBOOK-v2.md       command order and environment for the Milestone 2 deploy
+tools/set-contract.mjs     points docs/index.html at deployment.json's contract
+tests/v2-helpers.test.mjs  the helpers above, deploy settings and resume logic
+tests/studio-chain.test.mjs  adapter against a local stand-in server: rate-limit hard stop
+tests/live-check-v2.test.mjs dry run of the live check against the contract in direct mode (tests/helpers/)
 deploy/interact.mjs        state / buy / reserve / ticket / release / verify / refund / withdraw / set-gateway / set-window
 deploy/buy_credits.mjs     buy metered credits
 deploy/live-check.mjs      the Milestone 1 live run above (does not run against Milestone 2)

@@ -9,7 +9,10 @@
     "test:browser": "tests/browser/run.sh",
     "test:contract": ".venv/bin/python -m pytest tests/ -v",
     "lint": ".venv/bin/genvm-lint check contracts/marketplace.py",
-    "live-check": "node deploy/live-check.mjs"
+    "live-check": "node deploy/live-check-v2.mjs",
+    "live-check:m1": "node deploy/live-check.mjs",
+    "snapshot": "node tools/snapshot.mjs",
+    "build-recorded": "node tools/build-recorded.mjs"
   },
   "keywords": [],
   "author": "",

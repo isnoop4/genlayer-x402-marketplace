@@ -1,54 +1,40 @@
-// Reads the public state of the deployed contract (read-only, throwaway
-// account, no key, no transaction) and stores it in docs/recorded.json as
-// `snapshot`. The page shows this snapshot, labelled with its timestamp,
-// whenever the live read from studionet fails.
-//   node tools/snapshot.mjs
-// Reads are sequential and paced: studionet answers about 30 requests a minute.
+// Reads the public state of the deployed Milestone 2 contract (read-only,
+// throwaway account, no key, no transaction) and stores it in
+// docs/recorded.json as `snapshot`. The page shows this snapshot, labelled
+// with its timestamp, whenever the live read from studionet fails.
+//   node tools/snapshot.mjs            (contract from deployment.json)
+//   CONTRACT=0x... node tools/snapshot.mjs
+// Two reads: market_snapshot() and recent_activity(20). Requests are paced
+// under the Studio limit; a rate-limit answer stops the run (exit 3).
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { hexToBytes } from "viem";
-import { createClient, createAccount, generatePrivateKey } from "genlayer-js";
-import { studionet } from "genlayer-js/chains";
-import { CalldataAddress } from "genlayer-js/types";
+import { isAddress, sameAddress, toRecordedSnapshot } from "../deploy/v2-helpers.mjs";
+import { createStudioChain } from "../deploy/studio-chain.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILE = path.join(ROOT, "docs", "recorded.json");
-const PAUSE_MS = Number(process.env.PAUSE_MS || 2500);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const readJsonFile = async (file) => JSON.parse(await readFile(file, "utf-8"));
 
-const recorded = JSON.parse(await readFile(FILE, "utf-8"));
-const CONTRACT = recorded.contract;
-const client = createClient({ chain: studionet, account: createAccount(generatePrivateKey()) });
+try {
+  let contract = (process.env.CONTRACT || "").trim();
+  if (!contract) contract = (await readJsonFile(path.join(ROOT, "deployment.json"))).contractAddress;
+  if (!isAddress(contract)) throw new Error("no contract address: set CONTRACT or deploy first (deployment.json)");
+  const chain = createStudioChain({ contract });
+  const market = await chain.readJson("market_snapshot", []);
+  if (!market || !market.config || market.config.version !== "milestone-2") throw new Error(`${contract} is not a milestone-2 contract`);
+  const activity = await chain.readJson("recent_activity", [20]);
+  const snapshot = toRecordedSnapshot(market, activity, new Date().toISOString());
 
-let calls = 0;
-async function read(functionName, args = []) {
-  if (calls++) await sleep(PAUSE_MS);
-  return client.readContract({ address: CONTRACT, functionName, args });
+  let recorded = null;
+  try { recorded = await readJsonFile(FILE); } catch { /* first snapshot */ }
+  // A record of another contract is not carried over; build-recorded.mjs
+  // fills in the rest for this one.
+  if (!recorded || !sameAddress(recorded.contract, contract)) recorded = { contract, version: "milestone-2", checks: [], activity: [] };
+  recorded.snapshot = snapshot;
+  await writeFile(FILE, JSON.stringify(recorded, null, 2) + "\n");
+  console.log(`snapshot of ${contract} at ${snapshot.readAt}: ${snapshot.listings.length} listings, ${snapshot.purchases.length} purchases, ${snapshot.tickets.length} tickets, ${snapshot.escrow.length} sellers, ${chain.guard.total} RPC requests`);
+} catch (e) {
+  console.error(`${e && e.name === "RateLimitError" ? "STOPPED" : "ERROR"}: ${e && e.message ? e.message : e}`);
+  process.exit(e && e.exitCode ? e.exitCode : 1);
 }
-const json = async (fn, args) => { const raw = await read(fn, args); return raw ? JSON.parse(raw) : null; };
-
-const listings = await json("list_listings");
-if (!Array.isArray(listings) || !listings.length) throw new Error("no listings returned");
-const config = await json("get_config");
-const snapshot = {
-  readAt: new Date().toISOString(),
-  config,
-  contract_balance: String(await read("contract_balance")),
-  listings: listings.map((l) => ({ ...l, price_wei: String(BigInt(l.price_wei)) })),
-  verdicts: {},
-  escrow: [],
-  purchases: [],
-  tickets: [],
-};
-for (const l of listings) snapshot.verdicts[String(l.id)] = await json("get_verdict", [l.id]);
-const sellers = [...new Set(listings.map((l) => String(l.seller || "")).filter((s) => /^[0-9a-fA-F]{40}$/.test(s)))];
-for (const seller of sellers) {
-  snapshot.escrow.push({ seller, escrow: await json("seller_escrow", [new CalldataAddress(hexToBytes("0x" + seller))]) });
-}
-for (let id = Number(config.tickets); id >= 1; id--) snapshot.tickets.push(await json("get_ticket", [id]));
-for (let id = Number(config.purchases); id >= 1; id--) snapshot.purchases.push(await json("get_purchase", [id]));
-
-recorded.snapshot = snapshot;
-await writeFile(FILE, JSON.stringify(recorded, null, 2) + "\n");
-console.log(`snapshot at ${snapshot.readAt}: ${snapshot.listings.length} listings, ${snapshot.purchases.length} purchases, ${snapshot.tickets.length} tickets, ${snapshot.escrow.length} sellers, ${calls} reads`);

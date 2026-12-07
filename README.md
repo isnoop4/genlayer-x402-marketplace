@@ -20,11 +20,12 @@ money: payments sit in escrow, a `MATCH` releases them to the seller, a
 unused portion. No dispute court, no human moderator, no off-chain
 facilitator holding funds.
 
-## Milestone 2 (branch `v2`, not deployed yet)
+## Milestone 2 (deployed 2026-12-07)
 
-> The live contract `0x12FEc02F3720EeFCE12430b329a27572dbDebd96` still runs
-> the Milestone 1 rules. Everything in this section is built and tested
-> locally only; nothing here has been sent to studionet.
+> The live contract `0xCb2c6d86B5726f40a00147F483fE7d20f51F6850` runs
+> the Milestone 2 rules below. It was deployed and live-checked on
+> studionet on 2026-12-07: 21 of 21 checks pass, 26 transactions
+> (full record: [`live-check-results.json`](live-check-results.json)).
 
 ### What changed
 
@@ -79,7 +80,7 @@ facilitator holding funds.
 |---|---|---|
 | Contract lint | `npm run lint` | pass, 28 methods (17 view, 11 write) |
 | Contract (gltest direct mode) | `npm run test:contract` | 30 passed |
-| Gateway, server, rendering, app chain layer | `npm test` | 79 passed, 0 failed |
+| Gateway, server, rendering, app chain layer | `npm test` | 110 passed, 0 failed |
 
 Focused additions: a wrong gateway is rejected (the seller, the deployer
 and the gateway of another listing included); two listings of one seller
@@ -91,8 +92,15 @@ reading the ticket.
 
 ### What is still demo or unverified
 
-- **Not deployed.** No Milestone 2 contract exists on studionet, and
-  validators have not run this code.
+- **The HTTP gateway was not exercised against the Milestone 2
+  contract.** The live check consumed tickets by direct calls; the
+  gateway's 402 / 200 / 421 answers against this contract are covered
+  by the gateway tests only.
+- **No ticket was consumed on the production listings.** The seeded
+  listings name the seller account as their gateway
+  (`GATEWAY_ADDRESS=seller`) and no live gateway ran, so the
+  production buy → reserve → `MATCH` path used a direct `verify_delivery`,
+  not a gateway consumption.
 - **Real wallet writes are untested.** The page's flows were exercised in
   headless Chromium (390 px and 1280 px) against an in-page stand-in for
   the chain and the wallet, because that browser has no network access.
@@ -103,6 +111,10 @@ reading the ticket.
 - **No public gateway is running.** A listing's gateway URL is whatever its
   seller publishes; until one is live, a buyer can pay and reserve but
   cannot fetch data from the page.
+- **A release by the dispute window simply elapsing was not shown live.**
+  The shortest window is 1 hour; releases are shown through `MATCH`
+  verdicts, and window-elapsed release is covered by the contract tests
+  only.
 - **The contract cannot see a silent gateway.** The verdict judges the
   listing's public source, not whether its gateway answers. A buyer keeps
   the reserved call (`release_ticket`), but there is no on-chain proof of
@@ -111,16 +123,17 @@ reading the ticket.
   consume that listing's open tickets, nothing else. It cannot move money.
 - **Ticket secrets live in the browser's storage.** Clearing site data
   loses them; the calls can then be released, not used.
-- Milestone 2 is not deployed yet. `deploy/live-check-v2.mjs` (the
-  Milestone 2 live check) has only been dry-run offline against the contract
-  in direct mode; it has not run on studionet. `deploy/live-check.mjs`
+- The live check ran on the test instance as well as production
+  (`deploy/live-check-v2.mjs`, `CORE_ON=test`): the core suite and the
+  deliberately wrong listing ran on the test instance, so no scripted
+  listings were left on the production marketplace. `deploy/live-check.mjs`
   targets the Milestone 1 contract and refuses to run against Milestone 2.
   The recorded checks further down are from the Milestone 1 deployment.
 - There is still no delisting, and the batch views return the newest 60
   listings only.
 
-The sections below describe the deployed Milestone 1 contract, except the
-API table and the repo layout, which describe this branch.
+The sections below describe the deployed Milestone 2 contract. The
+Milestone 1 live run is kept as history further down.
 
 ## What changed in Milestone 1
 
@@ -154,16 +167,25 @@ API table and the repo layout, which describe this branch.
 
 | | |
 |---|---|
-| Contract (Milestone 1) | [`0x12FEc02F3720EeFCE12430b329a27572dbDebd96`](https://explorer-studio.genlayer.com/address/0x12FEc02F3720EeFCE12430b329a27572dbDebd96) |
-| Deployer / owner / seller of listings 1–3 | `0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399` |
-| Deploy tx | `0x3a3e48574a47aee818fa2e2ecb8787b022e8788c6ebb3ffd73a586656ae11043` — FINALIZED / MAJORITY_AGREE |
-| Dispute window | 86400 s (24 h) |
-| `create_listing` #1 | `0x1c3ed26d01f8b27627e0a1dc7d09ad2ec049c5918ea2151c1a2be7c5100044e9` — FINALIZED |
-| `create_listing` #2 | `0xe671ebcc06ecb87ae529fd25199118540648398d6d9d096350b2e681bd45197b` — FINALIZED |
-| `create_listing` #3 | `0x3af2e5bf625916375e537ccf7f3ce467e226f75f9e017cf14c744ee180c617b8` — FINALIZED |
-| Deployed | 2026-11-30 |
+| Contract (Milestone 2) | [`0xCb2c6d86B5726f40a00147F483fE7d20f51F6850`](https://explorer-studio.genlayer.com/address/0xCb2c6d86B5726f40a00147F483fE7d20f51F6850) |
+| Test instance (Milestone 2) | [`0x48728fce9F1850FDdF377aE2344c8320CD6Cd045`](https://explorer-studio.genlayer.com/address/0x48728fce9F1850FDdF377aE2344c8320CD6Cd045) — labelled test instance, target of the scripted live check, not the marketplace |
+| Deployer / seller of listings 1–3 | `0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399` |
+| Deploy tx | `0x8da21cf6c8b11a034d89ce88887e9006529508916b1cd32f888c94b43aea6e13` — FINALIZED / MAJORITY_AGREE |
+| Dispute window | 86400 s (24 h) on each seeded listing; per listing, 1 h to 30 days |
+| Gateway of the seeded listings | the seller account (`GATEWAY_ADDRESS=seller`); no gateway URL, no live gateway |
+| `create_listing` #1 | `0xfa15f0eba42c02053a113f1a896ec72a7a4d4460440a8e5598021bccb4bda0e8` — FINALIZED |
+| `create_listing` #2 | `0x5c502a039940dda2fc8a71e46c83844a88f112f5856edbfc82904038216cae20` — FINALIZED |
+| `create_listing` #3 | `0xddf837cb19ff7d676818f6a7257d91bd666d98dba83a69b526a8eb64dac8ed3b` — FINALIZED |
+| Deployed | 2026-12-07 |
 
-Full record: [`deployment.json`](deployment.json).
+Full record: [`deployment.json`](deployment.json); test instance:
+[`deployment.test.json`](deployment.test.json).
+
+**Superseded:** the Milestone 1 contract
+`0x12FEc02F3720EeFCE12430b329a27572dbDebd96` (deployed 2026-11-30, 20 of
+20 live checks) still exists on studionet and still runs the Milestone 1
+rules, but it is no longer the live marketplace. Its records are kept in
+`previous/` and in the historical sections below.
 
 **Superseded (payouts never arrived):** the earlier Milestone 1 contract
 `0x08D144F944fB505830BB68eE408d168e92579A3F` paid buyers and sellers with
@@ -190,13 +212,14 @@ are kept in `live-check-partial.json`, `live-check-2026-11-28.json` and
 | 1 | BTC Price Snapshot | 0 paywall | 1 GEN once, permanent | CoinGecko simple price API |
 | 2 | Jakarta Weather Now | 1 metered | 0.1 GEN per credit | Open-Meteo forecast API |
 | 3 | Top Crypto Market Brief | 2 subscription | 2 GEN per 30-call bundle | CoinGecko markets API (BTC+ETH) |
-| 4 | Gold Spot Price in IDR | 1 metered | 0.1 GEN per credit | **deliberately wrong** (an Open-Meteo weather URL) |
 
 Prices are `u256` wei (1 GEN = 10¹⁸ wei). Listings 1–3 use public APIs
-with no API key, so any validator can re-fetch them. Listing #4 was
-created by a throwaway second seller during the live check to prove the
-MISMATCH → freeze → partial-refund path; it carries a MISMATCH verdict
-on-chain and stays on the contract as that evidence.
+with no API key, so any validator can re-fetch them. The deliberately
+wrong listing that proved the MISMATCH → freeze → partial-refund path
+now lives on the test instance, not on the production marketplace: the
+live check sold it there, verified a MISMATCH, refunded 0.3 GEN to the
+buyer and paid the seller 0.1 GEN for the one consumed call, all proven
+by balance.
 
 ## Paid-request rules
 
@@ -221,29 +244,105 @@ takes one of the 30 bundle calls. Simultaneous requests on one ticket are
 serialised by the gateway and, independently of the gateway, only one
 `consume_ticket` can ever succeed on-chain.
 
-## Tests (Milestone 1, as deployed)
+## Tests (Milestone 2, as deployed)
 
 | Suite | Command | Result |
 |---|---|---|
-| Contract lint | `npm run lint` | pass, 24 methods (14 view, 10 write) |
-| Contract (gltest direct mode) | `npm run test:contract` | 21 passed |
-| Gateway, server, rendering | `npm test` | 49 passed, 0 failed |
+| Contract lint | `npm run lint` | pass, 28 methods (17 view, 11 write) |
+| Contract (gltest direct mode) | `npm run test:contract` | 30 passed |
+| Gateway, server, rendering, app chain layer | `npm test` | 110 passed, 0 failed |
 
-Focused contract tests: withdraw blocked inside the window; refund
-succeeds after the seller tries to withdraw; ticket replay rejected;
-ticket of another buyer rejected; cannot consume more than reserved;
-partial refund amount correct. Gateway tests add: concurrent requests on
-one ticket serve once; no data when consumption fails or is not
-finalized; injected markup in listing text is rendered as text.
+Focused additions over Milestone 1: per-listing gateway and window in
+the state shape and in the 402 body; one `account_overview` read per
+account; a wrong gateway is rejected (the seller, the deployer and the
+gateway of another listing included); two listings of one seller release
+on their own windows; shortening a window does not release an existing
+payment sooner; a gateway change voids an earlier `MATCH` for release
+and restarts the clock; only the seller can change a listing; the
+gateway process refuses a listing that names another gateway without
+reading the ticket.
 
-### Live run on studionet (2026-11-30): 20 of 20 checks pass
+### Live run on studionet (2026-12-07): 21 of 21 checks pass
 
-`deploy/live-check.mjs` ran once against the contract above with a real
+`deploy/live-check-v2.mjs` ran once against the contract above with
+throwaway accounts (seller `0x4a27d1c4Ab93cebc5B7b082faB6aFF7d6a581a85`,
+bad seller `0x39d29A04892Da5095DcA0F08097E1b3c2E6c6c04`, gateway
+`0x58332E7f347EFFf29307BbBe59275EC0213aC932`, gateway2
+`0x37EF64AEa1585f257Cd01b0644a8846709Bfa9cf`, buyer
+`0x177124a11dE8f87C9De18701f85118Df0A9cB215`), 26 transactions, all
+FINALIZED / MAJORITY_AGREE unless a refusal was expected. 4 checks ran on
+production, 17 on the test instance. Full record:
+[`live-check-results.json`](live-check-results.json) (public data only).
+
+**Payouts checked by balance.** A payout passes only if the contract fell by
+exactly the amount and the payee rose by it, less the fee of the transaction
+the payee sent itself (each payee here sends its own refund or withdrawal):
+
+| Payout | Amount | Payee | Payee before → after (GEN) | Contract before → after (GEN) |
+|---|---|---|---|---|
+| Seller withdraw after MATCH (test instance) | 0.5 GEN | `0x4a27d1c4Ab93cebc5B7b082faB6aFF7d6a581a85` | 2.999607 → 3.499481 | 1.5 → 1.0 |
+| Partial refund to the buyer (test instance) | 0.3 GEN | `0x177124a11dE8f87C9De18701f85118Df0A9cB215` | 9.899133 → 10.199006 | 1.4 → 1.1 |
+| Withdraw by the wrong listing's seller (test instance) | 0.1 GEN | `0x39d29A04892Da5095DcA0F08097E1b3c2E6c6c04` | 2.999843 → 3.099716 | 1.1 → 1.0 |
+
+| # | Check | Expected | Result |
+|---|---|---|---|
+| 1 | production: the production instance is the milestone-2 contract with its seeded listings | version milestone-2, the expected deployer, at least one metered listing | pass |
+| 2 | production: a new buyer buys 2 credits on listing #2 and reserves a call | the payment enters escrow; 1 OPEN ticket, 1 call left | pass |
+| 3 | production: an account that is not the gateway of listing #2 cannot consume its ticket | refused on-chain; the ticket stays OPEN | pass |
+| 4 | production: verify_delivery on listing #2 | validators agree MATCH | pass (MATCH, confidence 96) |
+| 5 | test: a seller lists two data sources, each with its own gateway account and a 1 h dispute window | two listings, own gateways, 1 h windows | pass |
+| 6 | test: buy access to the paywall listing | payment held in escrow | pass |
+| 7 | test: buy 4 credits on the metered listing | 4 credits, payment held | pass |
+| 8 | test: reserve 3 call tickets | 3 OPEN tickets | pass |
+| 9 | test: an account that is not the listing's gateway cannot consume a ticket | refused on-chain | pass |
+| 10 | test: the listing's gateway consumes the ticket | ticket CONSUMED | pass |
+| 11 | test: set_listing_window changes only new purchases | old purchases keep their window | pass |
+| 12 | test: set_listing_gateway restarts the hold clock of payments still in escrow | held payments released only by a later MATCH or a full window | pass |
+| 13 | test: a ticket reserved before the change is served by the new gateway | new gateway consumes, old one cannot | pass |
+| 14 | test: the seller cannot withdraw while payments are held and there is no verdict | refused; nothing withdrawable | pass |
+| 15 | test: verify_delivery on the metered listing | validators agree MATCH | pass |
+| 16 | test: seller withdraw after MATCH | 0.5 GEN arrives in the seller's account; the paywall payment stays held | pass |
+| 17 | test: a deliberately wrong listing is sold and partly used | 4 credits bought, 1 call consumed | pass |
+| 18 | test: verify_delivery on the wrong listing | validators agree MISMATCH | pass |
+| 19 | test: the seller of the wrong listing cannot withdraw | refused; payment frozen by the verdict | pass |
+| 20 | test: partial refund: 4 credits bought, 1 consumed | 0.3 GEN refunded to the buyer; open tickets voided | pass |
+| 21 | test: the seller keeps only the consumed call | 0.1 GEN arrives in the seller's account; nothing left in escrow | pass |
+
+### Known limits
+
+- **Not verified in a real browser:** the buttons of the Pages app were
+  not clicked in a real browser for this milestone, and a real wallet
+  write from the page has not been observed.
+- **Window-elapsed release is not shown live.** The window is 24 hours;
+  release after it passes is covered by the contract tests only. Early
+  release on `MATCH` and freezing on `MISMATCH` are shown live.
+- **The HTTP gateway was not exercised against the Milestone 2 contract.**
+  Tickets were consumed by direct calls during the live check.
+- **No ticket was consumed on production.** The seeded listings name the
+  seller as gateway and no live gateway ran.
+- **`UNREACHABLE` was not produced live** (the wrong listing returned
+  MISMATCH); it is covered by the contract tests.
+- A buyer who loses a ticket secret can call `release_ticket` to get the
+  call back. The gateway fetches the seller's URL before consuming, so a
+  failed fetch costs no call; but the fetch and the consumption are two
+  steps, so a gateway crash between them is possible in either direction.
+- The ticket secret travels to the gateway in a request header: use HTTPS
+  in front of a real gateway. A secret is single-use.
+- The gateway only fetches public `http(s)` URLs, but DNS-rebinding
+  protection is not implemented.
+- A seller can change a listing's gateway or window after creation, but
+  cannot change its title, description, source or price; there is no
+  delisting.
+- studionet is a test network; GEN here has no value.
+
+### Live run on studionet (2026-11-30, Milestone 1 — historical): 20 of 20 checks pass
+
+`deploy/live-check.mjs` ran once against the Milestone 1 contract
+`0x12FEc02F3720EeFCE12430b329a27572dbDebd96` with a real
 gateway process and four throwaway accounts (gateway `0x88321aDB863Bd4A07a39E04305bb9FFb00e3c3ac`,
 buyer `0xB67794f9CB939B09E897B5dddf4Ea9481c7E55Ab`, attacker `0xE24182D2b4Fe87F2FCf5f39eCf69a083F2afCcaB`,
 second seller `0xd441D9A40741594c643fc0Ec34a4924093E480af`). Every transaction below is FINALIZED /
-MAJORITY_AGREE. Full record: [`live-check-results.json`](live-check-results.json)
-(public data only).
+MAJORITY_AGREE. The Milestone 1 record is kept in `previous/`.
 
 **Payouts checked by balance.** A payout passes only if the contract fell by
 exactly the amount and the payee rose by it, less the fee of the transaction
@@ -293,7 +392,7 @@ Setup transactions:
 
 Verdict transactions: `verify_delivery(4)` `0xa9763ecb07ef7d7b943a0e9055d394db89389a4221294b0f7394728449952270`, `verify_delivery(1)` `0x4e610e10fb3e99bf93ad24c75e1440377c35a3e0aa0a5842c60f4a7d9d624536`.
 
-### Known limits
+### Known limits of the Milestone 1 run
 
 - **Not verified in a real browser:** the buttons of the Pages demo and of
   the gateway page (`frontend/`) were not clicked in a browser for this
@@ -302,9 +401,9 @@ Verdict transactions: `verify_delivery(4)` `0xa9763ecb07ef7d7b943a0e9055d394db89
 - **Window-elapsed release is not shown live.** The window is 24 hours;
   release after it passes is covered by the contract tests only. Early
   release on `MATCH` and freezing on `MISMATCH` are shown live.
-- **The registered gateway is a discarded throwaway.** The live check
-  registered a throwaway account as gateway. The owner must call
-  `set_gateway` again before running a gateway against this contract.
+- **The registered gateway was a discarded throwaway.** The live check
+  registered a throwaway account as gateway. The owner had to call
+  `set_gateway` again before running a gateway against that contract.
 - **`UNREACHABLE` was not produced live** (the bad listing returned
   MISMATCH); it is covered by the contract tests.
 - A buyer who loses a ticket secret can call `release_ticket` to get the
@@ -315,8 +414,8 @@ Verdict transactions: `verify_delivery(4)` `0xa9763ecb07ef7d7b943a0e9055d394db89
   in front of a real gateway. A secret is single-use.
 - The gateway only fetches public `http(s)` URLs, but DNS-rebinding
   protection is not implemented.
-- A seller can change nothing about a listing after creation; there is no
-  delisting.
+- A seller could change nothing about a listing after creation on the
+  Milestone 1 contract; there was no delisting.
 - studionet is a test network; GEN here has no value.
 
 ## Architecture
@@ -376,16 +475,16 @@ npm test
 node gateway/server.js
 
 # against the contract; the key must belong to the account a listing names as its gateway
-# (Milestone 2: per listing; the deployed Milestone 1 contract: the account set with set_gateway)
-CONTRACT_ADDRESS=0x12FEc02F3720EeFCE12430b329a27572dbDebd96 GATEWAY_PRIVATE_KEY=0x… node gateway/server.js
+# (Milestone 2: per listing; on the deployed contract the seeded listings name the seller)
+CONTRACT_ADDRESS=0xCb2c6d86B5726f40a00147F483fE7d20f51F6850 GATEWAY_PRIVATE_KEY=0x… node gateway/server.js
 ```
 
 Buyer side, from a terminal:
 
 ```bash
 node gateway/client.mjs new-secret          # prints a secret and its commitment
-CONTRACT=0x12FEc02F3720EeFCE12430b329a27572dbDebd96 PRIVATE_KEY=0x… node deploy/interact.mjs buy 2 3        # 3 credits on listing #2
-CONTRACT=0x12FEc02F3720EeFCE12430b329a27572dbDebd96 PRIVATE_KEY=0x… node deploy/interact.mjs reserve 2 <commitment>
+CONTRACT=0xCb2c6d86B5726f40a00147F483fE7d20f51F6850 PRIVATE_KEY=0x… node deploy/interact.mjs buy 2 3        # 3 credits on listing #2
+CONTRACT=0xCb2c6d86B5726f40a00147F483fE7d20f51F6850 PRIVATE_KEY=0x… node deploy/interact.mjs reserve 2 <commitment>
 TICKET_SECRET=0x… node gateway/client.mjs http://localhost:8787 2 <ticket id>
 ```
 
@@ -454,7 +553,7 @@ deploy/lib.mjs             shared fee-aware helpers (interact / Milestone 1 scri
 deploy/v2-helpers.mjs      pure helpers: request pacing + rate-limit stop, send-once journal, payout proofs, recorded.json builders
 deploy/studio-chain.mjs    studionet adapter (genlayer-js, fee-aware) behind those helpers
 deploy/deploy.mjs          deploy + seed; checks EXPECTED_DEPLOYER first; INSTANCE=test for the test instance; resumable
-deploy/live-check-v2.mjs   Milestone 2 live check (not run on studionet yet)
+deploy/live-check-v2.mjs   Milestone 2 live check (ran 2026-12-07: 21 of 21, 26 tx)
 deploy/RUNBOOK-v2.md       command order and environment for the Milestone 2 deploy
 tools/set-contract.mjs     points docs/index.html at deployment.json's contract
 tests/v2-helpers.test.mjs  the helpers above, deploy settings and resume logic
@@ -463,8 +562,8 @@ tests/live-check-v2.test.mjs dry run of the live check against the contract in d
 deploy/interact.mjs        state / buy / reserve / ticket / release / verify / refund / withdraw / set-gateway / set-window
 deploy/buy_credits.mjs     buy metered credits
 deploy/live-check.mjs      the Milestone 1 live run above (does not run against Milestone 2)
-deployment.json            Milestone 1 deployment record
-live-check-results.json    Milestone 1 live run, 20 of 20 (public data only)
+deployment.json            Milestone 2 deployment record (production + test instance in deployment.test.json)
+live-check-results.json    Milestone 2 live run, 21 of 21 (public data only)
 live-check-*.json          records of the superseded contract's runs (2026-11-27/28)
 data/listings.json         the 3 seeded listings (demo-mode catalogue)
 data/sample-report.json    human-readable sample of the listing-#3 payload shape

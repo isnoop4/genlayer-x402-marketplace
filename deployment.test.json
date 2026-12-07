@@ -1,0 +1,33 @@
+{
+  "network": "studionet",
+  "chainId": 61999,
+  "rpc": "https://studio.genlayer.com/api",
+  "version": "milestone-2",
+  "instance": "test",
+  "deployer": "0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399",
+  "label": "test instance: target of the scripted live check, not the marketplace",
+  "deployTx": "0xa425076b3e05689900df271c7ba48c293363a246dc82479e1125abaea74563dc",
+  "contractAddress": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+  "explorer": "https://explorer-studio.genlayer.com/address/0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+  "deployStatus": {
+    "tx": "0xa425076b3e05689900df271c7ba48c293363a246dc82479e1125abaea74563dc",
+    "status": "FINALIZED",
+    "consensus": "MAJORITY_AGREE",
+    "execution": "FINISHED_WITH_RETURN"
+  },
+  "config": {
+    "version": "milestone-2",
+    "deployer": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+    "admin": "none",
+    "min_dispute_window_seconds": 3600,
+    "max_dispute_window_seconds": 2592000,
+    "default_dispute_window_seconds": 86400,
+    "subscription_calls": 30,
+    "max_tickets_per_reserve": 20,
+    "listings": 0,
+    "purchases": 0,
+    "tickets": 0,
+    "now": 1796639385
+  },
+  "deployedAt": "2026-12-07T10:29:45.569Z"
+}

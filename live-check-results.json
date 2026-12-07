@@ -1,422 +1,893 @@
 {
   "network": "studionet",
   "chainId": 61999,
-  "contract": "0x12FEc02F3720EeFCE12430b329a27572dbDebd96",
-  "explorer": "https://explorer-studio.genlayer.com/address/0x12FEc02F3720EeFCE12430b329a27572dbDebd96",
-  "startedAt": "2026-11-30T17:19:39.895Z",
+  "version": "milestone-2",
+  "contract": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
+  "testContract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+  "coreOn": "test",
+  "explorer": "https://explorer-studio.genlayer.com",
+  "startedAt": "2026-12-07T10:29:51.667Z",
+  "resumed": false,
   "accounts": {
-    "owner_and_seller_of_listings_1_to_3": "0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399",
-    "gateway": "0x88321aDB863Bd4A07a39E04305bb9FFb00e3c3ac",
-    "buyer": "0xB67794f9CB939B09E897B5dddf4Ea9481c7E55Ab",
-    "attacker": "0xE24182D2b4Fe87F2FCf5f39eCf69a083F2afCcaB",
-    "second_seller": "0xd441D9A40741594c643fc0Ec34a4924093E480af"
+    "seller": "0x4a27d1c4Ab93cebc5B7b082faB6aFF7d6a581a85",
+    "badSeller": "0x39d29A04892Da5095DcA0F08097E1b3c2E6c6c04",
+    "gateway": "0x58332E7f347EFFf29307BbBe59275EC0213aC932",
+    "gateway2": "0x37EF64AEa1585f257Cd01b0644a8846709Bfa9cf",
+    "buyer": "0x177124a11dE8f87C9De18701f85118Df0A9cB215"
   },
   "transactions": {
-    "set_gateway (owner)": {
-      "tx": "0x02bf6bc4dece678834313a297d6b0902bb254137b81b8879b0e7fe3638f6f3a5",
+    "buy_credits: 2 credits on listing #2": {
+      "tx": "0x1e5fbe0bde1aafe154352b29f3ea366030179aaf0cf7d4587a026affbd917079",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "production",
+      "contract": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850"
     },
-    "create_listing #4 (second seller, wrong source on purpose)": {
-      "tx": "0xa3540a4804f85c7defff7b4a6cf63bf32f89bf9e2227648a9c2ac0f56df35949",
+    "reserve_calls: 1 ticket on listing #2": {
+      "tx": "0xa3d4bf3faafe24ca1a2ad9e461a2afcb3f0507fb0f2ef464936405c98c36d57b",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "production",
+      "contract": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850"
     },
-    "buy_access(1) 1 GEN (buyer)": {
-      "tx": "0xc0c5f58a48422620d417a7a638c350dcf64ef432b7abea9021c3136b92b24d52",
-      "status": "FINALIZED",
-      "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
-    },
-    "buy_credits(2, 3) 0.3 GEN (buyer)": {
-      "tx": "0x55738dc2377f260fee16ae55bfe9524d39df60368fc7a9f5ad71f672b0f3db11",
-      "status": "FINALIZED",
-      "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
-    },
-    "buy_credits(4, 4) 0.4 GEN (buyer)": {
-      "tx": "0xf1cd8a77da898ebb5dfa622a0b24ddb53f4de479e0a6f30d6e5ffaa92a75a8b8",
-      "status": "FINALIZED",
-      "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
-    },
-    "withdraw inside the window (owner/seller) — must be refused": {
-      "tx": "0x946752a1d155bcb20e5001faea0b1f12ccc33f4c8acb650f6f8c0e51bcbfaa1d",
+    "consume_ticket on listing #2 by a wrong gateway — must be refused": {
+      "tx": "0x37cf9cf4f2512d963b2e1794c1cd0fe87876823e8c5612f54617b08009e70dd8",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
       "execution": "FINISHED_WITH_ERROR",
+      "to_address": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
+      "feeSource": "default",
       "simulationRefused": true,
       "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
+      "expectRefusal": true,
+      "instance": "production",
+      "contract": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
       "refused": true
     },
-    "reserve_calls(2, 2 commitments) (buyer)": {
-      "tx": "0x75589f8f359de48be97abf1f07aefa2b77d58c21d15b19680a10dcebbb58afd0",
+    "verify_delivery: listing #2": {
+      "tx": "0x96c7a42a984a12ebadaa6ca1ba65cc4aac4be67e434059c87f5346200101d5e6",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "production",
+      "contract": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850"
     },
-    "reserve_calls(1, 1 commitment) (buyer, paywall)": {
-      "tx": "0xe7ba98633c79ce8b8052e6806a0b523f69578522bcaa9ae5eca71971857435b9",
+    "Test instance · create_listing: metered, real source": {
+      "tx": "0x5f99221a12910b5f51ef5803aba3f69bd7495f9115881f4ec6d04ddf52249276",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
     },
-    "reserve_calls(4, 3 commitments) (buyer)": {
-      "tx": "0x15106fcc61e492d8929f2ec41fc93011b797e7b69ea156cb3b52f8944207d2cc",
+    "Test instance · create_listing: paywall, real source": {
+      "tx": "0x4fe850298cb1369e6686cdaecc56366aaed6ebc5ef78e948c3f8ee2511fa9ca0",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
     },
-    "reserve_calls(2) by the attacker — must be refused": {
-      "tx": "0x4f4c1396a80d9b544c9080350fe6bc25c4977254e9a0ceca3ad204438ba60344",
+    "Test instance · buy_access: paywall, 1 GEN": {
+      "tx": "0xf4eb13f2756a3ee6fff1caf99b77d9e1c5e8897eee6f83fad7b447765cde2f13",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · buy_credits: 4 credits, 0.4 GEN": {
+      "tx": "0x4d5e097f7affc29c6fd51f4104afdee5c05a9323db620ffeac37e689c1e80cd6",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · reserve_calls: 3 tickets": {
+      "tx": "0x4c23996c27b5d79b711cdcef20ca47c05dd5558683cca0e583950c99a7a8bdda",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · consume_ticket by a wrong gateway — must be refused": {
+      "tx": "0x6d29cdd25d283c576fb8e4c34776b4919c61ccbf40aa579ba95396482d947f2e",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
       "execution": "FINISHED_WITH_ERROR",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "default",
       "simulationRefused": true,
       "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
+      "expectRefusal": true,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
       "refused": true
     },
-    "consume_ticket replay (gateway account) — must be refused": {
-      "tx": "0x2ec6f470ff7333afc4fa8b8154d1bb742f0b0c37e49d423fd8b0e406a854b7c8",
+    "Test instance · consume_ticket by the listing's gateway": {
+      "tx": "0x84080d5cf5ab8b85abed277783fff9e3d4bcda22802beb6a02877d55f81fb659",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · set_listing_window: 7200 s": {
+      "tx": "0x67ee2fd8765c57334777af4b49518d9e74f5a9ef243eae6f40df7594eb3e4a78",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · buy_credits: 1 credit after the window change": {
+      "tx": "0xbbdfb1f2bac1b3980f8fee62df40f91fca3b54f57ad91d523d4e94ef3b27222a",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · set_listing_gateway: new gateway account": {
+      "tx": "0x297ae86211b48c2fb994e7c91e55a7531cb526607bdbf7f92fb1f12feb663185",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · consume_ticket by the new gateway": {
+      "tx": "0x7885a2c039e669b5892e8cf0b1124261b0d3823afb09e6d8437453dcb561170d",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · withdraw inside the window, no verdict — must be refused": {
+      "tx": "0xdab92ddd382d821587ee1538cbcd2855ac1c315e32f68269dcfc45d63f20ecf0",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
       "execution": "FINISHED_WITH_ERROR",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "default",
       "simulationRefused": true,
       "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
+      "expectRefusal": true,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
       "refused": true
     },
-    "verify_delivery(4) (buyer pays the fee)": {
-      "tx": "0xa9763ecb07ef7d7b943a0e9055d394db89389a4221294b0f7394728449952270",
+    "Test instance · verify_delivery: metered listing": {
+      "tx": "0x9d3bc0ea139e70fc404415bb80b76ae09a734fedd93f102ae06e7b37b026fb25",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
     },
-    "withdraw by the bad listing's seller — must be refused": {
-      "tx": "0x2e20698fdcaf3426cc9d06c92c6469df5fccab6b423945e31307974e4c32f6c8",
+    "Test instance · withdraw after MATCH": {
+      "tx": "0x73bac58393a9eb4b0c5a9bf3abd87be22c4c1454334a0c2de8a29a8220de24a8",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · create_listing: deliberately wrong source": {
+      "tx": "0xf72af8a44fa4167e3301333cc521f420d6aee2813b56409a55438f0567f4737b",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · buy_credits: 4 credits on the wrong listing": {
+      "tx": "0xce8b548eb238692b3431e83db73adcfbb0b96e8a7e1499a0e07d5b397d680638",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · reserve_calls: 3 tickets on the wrong listing": {
+      "tx": "0xac1d8407febd20088f2c5e8503989711545de4df649079ae1a0fc679a8b91bc6",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · consume_ticket on the wrong listing": {
+      "tx": "0x13cc5469688bfafce25b73c19e3f0df4423f987b94175d8386fac1816469db18",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · verify_delivery: wrong listing": {
+      "tx": "0xfd653665d46ca58217b31b2f74bc6130d3247d24f8dfe0608c1ed54a1d95430c",
+      "status": "FINALIZED",
+      "consensus": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+    },
+    "Test instance · withdraw by the wrong listing's seller — must be refused": {
+      "tx": "0xa473e54afccc9153a75136124c5c64375f377cc6fb35ca60eb7215b5dff94b98",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
       "execution": "FINISHED_WITH_ERROR",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "default",
       "simulationRefused": true,
       "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
+      "expectRefusal": true,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
       "refused": true
     },
-    "request_refund(4) (buyer)": {
-      "tx": "0x6a18a3f96259ee1506a4ed3fb83da166cb8bfeb69ba367ec7b60f94d5b8851e6",
+    "Test instance · request_refund: unused part": {
+      "tx": "0xe47228d8e22a1aee88921680af93f6c52d507e480c1f3a77147d75aa478e8c14",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
     },
-    "request_refund again — must be refused": {
-      "tx": "0xead7f892b7700615c10cb6a0e49dc8af8ef228eac87de227c0645e2415590dd0",
+    "Test instance · withdraw: the consumed call only": {
+      "tx": "0x658838df4446714b42e6fbb081262df18f39a54caaa8ab86c7062839261377b6",
       "status": "FINALIZED",
       "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_ERROR",
-      "simulationRefused": true,
-      "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
-      "refused": true
-    },
-    "withdraw 0.1 GEN (bad listing's seller)": {
-      "tx": "0x2da74f1103f3da27df6121e1991fa4e59f860a75b7c6d2dbb3c0a585aa8695ef",
-      "status": "FINALIZED",
-      "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
-    },
-    "verify_delivery(1) (buyer pays the fee)": {
-      "tx": "0x4e610e10fb3e99bf93ad24c75e1440377c35a3e0aa0a5842c60f4a7d9d624536",
-      "status": "FINALIZED",
-      "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
-    },
-    "withdraw after MATCH on listing #1 (owner/seller)": {
-      "tx": "0xe7ded94e1ecee874c7e50957e9f07b3e0b4c82657be30d1fa47af1745d1589a1",
-      "status": "FINALIZED",
-      "consensus": "MAJORITY_AGREE",
-      "execution": "FINISHED_WITH_RETURN"
+      "execution": "FINISHED_WITH_RETURN",
+      "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "feeSource": "simulated",
+      "simulationRefused": false,
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
     }
   },
   "checks": [
     {
-      "name": "escrow: seller withdraw inside the dispute window",
-      "expect": "refused; 1.3 GEN stays held, nothing withdrawable",
-      "escrowBefore": {
-        "held": 1300000000000000000,
-        "available": 0,
-        "withdrawable_now": 0,
-        "inside_window": 1300000000000000000,
-        "frozen_by_verdict": 0,
-        "open_purchases": 2,
-        "next_release_at": 1796145717,
-        "now": 1796059497
+      "name": "the production instance is the milestone-2 contract with its seeded listings",
+      "expect": "market_snapshot(): version milestone-2, the expected deployer, at least one metered listing",
+      "instance": "production",
+      "contract": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
+      "config": {
+        "version": "milestone-2",
+        "deployer": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399",
+        "admin": "none",
+        "min_dispute_window_seconds": 3600,
+        "max_dispute_window_seconds": 2592000,
+        "default_dispute_window_seconds": 86400,
+        "subscription_calls": 30,
+        "max_tickets_per_reserve": 20,
+        "listings": 3,
+        "purchases": 0,
+        "tickets": 0,
+        "now": 1796639405
       },
-      "refusal": {
-        "tx": "0x946752a1d155bcb20e5001faea0b1f12ccc33f4c8acb650f6f8c0e51bcbfaa1d",
-        "status": "FINALIZED",
-        "consensus": "MAJORITY_AGREE",
-        "execution": "FINISHED_WITH_ERROR",
-        "simulationRefused": true,
-        "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
-        "refused": true
-      },
-      "escrowAfter": {
-        "held": 1300000000000000000,
-        "available": 0,
-        "withdrawable_now": 0,
-        "inside_window": 1300000000000000000,
-        "frozen_by_verdict": 0,
-        "open_purchases": 2,
-        "next_release_at": 1796145717,
-        "now": 1796059538
+      "listings": 3,
+      "smokeListing": {
+        "id": 2,
+        "title": "Jakarta Weather Now",
+        "gateway": "fd7d408f5cc0a4d507bdc41c48b4a00a8c9fc399"
       },
       "pass": true
     },
     {
-      "name": "tickets: reservation deducted the calls on-chain",
-      "expect": "listing #2: 3 credits -> 1 left, 2 open tickets",
+      "name": "a new buyer buys 2 credits on listing #2 and reserves a call",
+      "expect": "the payment enters escrow; 1 OPEN ticket, 1 call left",
+      "instance": "production",
+      "contract": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
+      "deposit": {
+        "amount": "200000000000000000",
+        "before": "0",
+        "after": "200000000000000000",
+        "change": "200000000000000000",
+        "arrived": true
+      },
       "access": {
+        "model": 1,
         "calls_left": 1,
-        "open_tickets": 2
+        "unlimited": false,
+        "paid": 200000000000000000,
+        "refunded": 0,
+        "open_tickets": 1,
+        "consumed": 0,
+        "epoch": 0,
+        "purchases": [
+          1
+        ],
+        "tickets": [
+          1
+        ]
       },
+      "ticket": 1,
       "pass": true
     },
     {
-      "name": "no ticket",
-      "expect": "402 with the x402 price, no data",
-      "http": 402,
-      "reason": "no ticket presented",
-      "consumptionTx": null,
-      "dataReleased": false,
-      "pass": true
-    },
-    {
-      "name": "first flow: the buyer's real purchase tx hash + address, no ticket",
-      "expect": "402, no data",
-      "http": 402,
-      "reason": "a transaction hash and an address are public and are not accepted as proof; reserve a call on-chain and present its ticket and secret",
-      "consumptionTx": null,
-      "dataReleased": false,
-      "presentedTx": "0x55738dc2377f260fee16ae55bfe9524d39df60368fc7a9f5ad71f672b0f3db11",
-      "pass": true
-    },
-    {
-      "name": "ticket of another buyer: attacker presents the buyer's (public) ticket id with their own secret",
-      "expect": "401, no data, ticket still OPEN",
-      "http": 401,
-      "reason": "wrong ticket secret: this request does not come from the buyer who reserved the ticket",
-      "consumptionTx": null,
-      "dataReleased": false,
-      "ticketId": 1,
-      "ticketStateAfter": "OPEN",
-      "pass": true
-    },
-    {
-      "name": "ticket of another buyer: attacker with no credits tries to reserve a ticket",
-      "expect": "refused by the contract",
+      "name": "an account that is not the gateway of listing #2 cannot consume its ticket",
+      "expect": "refused on-chain; the ticket stays OPEN",
+      "instance": "production",
+      "contract": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
       "refusal": {
-        "tx": "0x4f4c1396a80d9b544c9080350fe6bc25c4977254e9a0ceca3ad204438ba60344",
+        "tx": "0x37cf9cf4f2512d963b2e1794c1cd0fe87876823e8c5612f54617b08009e70dd8",
         "status": "FINALIZED",
         "consensus": "MAJORITY_AGREE",
         "execution": "FINISHED_WITH_ERROR",
+        "to_address": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
+        "feeSource": "default",
         "simulationRefused": true,
         "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
+        "expectRefusal": true,
+        "instance": "production",
+        "contract": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
         "refused": true
       },
-      "attackerTicket": 0,
-      "pass": true
-    },
-    {
-      "name": "gateway without a key",
-      "expect": "503, no data, ticket still OPEN",
-      "http": 503,
-      "reason": "this gateway has no key to consume tickets on-chain, so no data can be released",
-      "consumptionTx": null,
-      "dataReleased": false,
-      "ticketStateAfter": "OPEN",
-      "pass": true
-    },
-    {
-      "name": "ticket request #1 (metered)",
-      "expect": "200 with data only after consume_ticket is FINALIZED; ticket CONSUMED",
-      "http": 200,
-      "reason": null,
-      "consumptionTx": "0xe4c572d8efe5c5dab6efd9a3bbca943e8f52e38bbcc95bcdd02bbc30e93b7bb3",
-      "dataReleased": true,
-      "bodySample": "{\"latitude\":-6.221441,\"longitude\":106.78094,\"generationtime_ms\":0.1863241195678711,\"utc_of",
-      "ticketId": 1,
-      "consumption": {
-        "tx": "0xe4c572d8efe5c5dab6efd9a3bbca943e8f52e38bbcc95bcdd02bbc30e93b7bb3",
-        "status": "FINALIZED",
-        "consensus": "MAJORITY_AGREE",
-        "execution": "FINISHED_WITH_RETURN"
-      },
-      "ticketStateAfter": "CONSUMED",
-      "pass": true
-    },
-    {
-      "name": "replay: the same ticket and secret again",
-      "expect": "401, no data",
-      "http": 401,
-      "reason": "ticket already consumed (replay rejected); reserve a new call",
-      "consumptionTx": null,
-      "dataReleased": false,
-      "ticketId": 1,
-      "pass": true
-    },
-    {
-      "name": "replay on-chain: consume_ticket for the consumed ticket sent directly by the gateway account",
-      "expect": "refused by the contract",
-      "refusal": {
-        "tx": "0x2ec6f470ff7333afc4fa8b8154d1bb742f0b0c37e49d423fd8b0e406a854b7c8",
-        "status": "FINALIZED",
-        "consensus": "MAJORITY_AGREE",
-        "execution": "FINISHED_WITH_ERROR",
-        "simulationRefused": true,
-        "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
-        "refused": true
+      "ticket": {
+        "id": 1,
+        "buyer": "177124a11de8f87c9de18701f85118df0a9cb215",
+        "listing_id": 2,
+        "commit": "d779163388ab7928b32ee559adbdba9866d46461a505993900d81a6f7c16d808",
+        "state": "OPEN",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796639481,
+        "usable": true
       },
       "pass": true
     },
     {
-      "name": "concurrent: 3 simultaneous requests with ONE reserved ticket",
-      "expect": "exactly one served; 1 unreserved credit untouched",
-      "requests": [
-        {
-          "http": 200,
-          "reason": null,
-          "consumptionTx": "0x60ee72939ad3eaab6c99fe0b677639b832c92528771cd5676135302936588499",
-          "dataReleased": true,
-          "bodySample": "{\"latitude\":-6.221441,\"longitude\":106.78094,\"generationtime_ms\":0.14519691467285156,\"utc_o"
-        },
-        {
-          "http": 401,
-          "reason": "ticket already consumed (replay rejected); reserve a new call",
-          "consumptionTx": null,
-          "dataReleased": false
-        },
-        {
-          "http": 401,
-          "reason": "ticket already consumed (replay rejected); reserve a new call",
-          "consumptionTx": null,
-          "dataReleased": false
-        }
-      ],
-      "served": 1,
+      "name": "verify_delivery on listing #2",
+      "expect": "validators fetch the real source and agree on MATCH",
+      "instance": "production",
+      "contract": "0xCb2c6d86B5726f40a00147F483fE7d20f51F6850",
+      "verdict": {
+        "verdict": "MATCH",
+        "confidence": 96,
+        "reason": "The source is a live Open-Meteo response for coordinates near Jakarta (-6.22, 106.78) containing current temperature (28.3 °C), relative humidity (87%), weather code (3) and wind speed (2.0 km/h), exactly as the listing describes.",
+        "checked_by": "177124a11de8f87c9de18701f85118df0a9cb215",
+        "at": 1796639604
+      },
+      "pass": true
+    },
+    {
+      "name": "Test instance · a seller lists two data sources, each with its own gateway account and a 1 h dispute window",
+      "expect": "both listings exist, name the chosen gateway and carry dispute_window 3600",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "listingIds": {
+        "metered": 1,
+        "paywall": 2
+      },
+      "listing": {
+        "id": 1,
+        "seller": "4a27d1c4ab93cebc5b7b082fab6aff7d6a581a85",
+        "title": "Jakarta Weather Now (live check)",
+        "description": "Current weather in Jakarta, Indonesia from the Open-Meteo public API: temperature, humidity, weather code and wind speed.",
+        "data_url": "https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.8&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+        "model": 1,
+        "price_wei": 100000000000000000,
+        "gateway": "58332e7f347efff29307bbbe59275ec0213ac932",
+        "gateway_url": "",
+        "dispute_window": 3600,
+        "gateway_changed_at": 0,
+        "created_at": 1796639670
+      },
+      "pass": true
+    },
+    {
+      "name": "Test instance · buy access to the paywall listing",
+      "expect": "1 GEN enters escrow; the buyer has permanent access; the purchase is HELD",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "deposit": {
+        "amount": "1000000000000000000",
+        "before": "0",
+        "after": "1000000000000000000",
+        "change": "1000000000000000000",
+        "arrived": true
+      },
       "access": {
-        "calls_left": 1,
+        "model": 0,
+        "calls_left": 0,
+        "unlimited": true,
+        "paid": 1000000000000000000,
+        "refunded": 0,
         "open_tickets": 0,
-        "consumed": 2
+        "consumed": 0,
+        "epoch": 0,
+        "purchases": [
+          1
+        ]
+      },
+      "purchase": {
+        "id": 1,
+        "buyer": "177124a11de8f87c9de18701f85118df0a9cb215",
+        "listing_id": 2,
+        "seller": "4a27d1c4ab93cebc5b7b082fab6aff7d6a581a85",
+        "amount": 1000000000000000000,
+        "units": 0,
+        "used": 0,
+        "at": 1796639784,
+        "state": "HELD",
+        "refunded": 0,
+        "window": 3600
       },
       "pass": true
     },
     {
-      "name": "paywall-once: free ticket on listing #1",
-      "expect": "200 with data after a FINALIZED consumption; access still unlimited",
-      "http": 200,
-      "reason": null,
-      "consumptionTx": "0xa8da86eedf03a23b1a844011774b1bd548b4819a6ff636052e59250b93aa0005",
-      "dataReleased": true,
-      "bodySample": "{\"bitcoin\":{\"usd\":59007}}",
-      "consumption": {
-        "tx": "0xa8da86eedf03a23b1a844011774b1bd548b4819a6ff636052e59250b93aa0005",
-        "status": "FINALIZED",
-        "consensus": "MAJORITY_AGREE",
-        "execution": "FINISHED_WITH_RETURN"
+      "name": "Test instance · buy 4 credits on the metered listing",
+      "expect": "0.4 GEN enters escrow; 4 calls left",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "deposit": {
+        "amount": "400000000000000000",
+        "before": "1000000000000000000",
+        "after": "1400000000000000000",
+        "change": "400000000000000000",
+        "arrived": true
       },
-      "unlimitedAfter": true,
-      "pass": true
-    },
-    {
-      "name": "bad listing #4: one of the 3 reserved calls is consumed",
-      "expect": "200 (the gateway serves what the seller's URL returns)",
-      "http": 200,
-      "reason": null,
-      "consumptionTx": "0x20af6b96b2af1ddc3b9cc104f337905a59240f9dbbd83790ad6468dda236d8ee",
-      "dataReleased": true,
-      "bodySample": "{\"latitude\":-6.221441,\"longitude\":106.78094,\"generationtime_ms\":0.1304149627685547,\"utc_of",
-      "consumption": {
-        "tx": "0x20af6b96b2af1ddc3b9cc104f337905a59240f9dbbd83790ad6468dda236d8ee",
-        "status": "FINALIZED",
-        "consensus": "MAJORITY_AGREE",
-        "execution": "FINISHED_WITH_RETURN"
+      "access": {
+        "model": 1,
+        "calls_left": 4,
+        "unlimited": false,
+        "paid": 400000000000000000,
+        "refunded": 0,
+        "open_tickets": 0,
+        "consumed": 0,
+        "epoch": 0,
+        "purchases": [
+          2
+        ]
       },
       "pass": true
     },
     {
-      "name": "verify_delivery(4)",
-      "expect": "validators agree on MISMATCH or UNREACHABLE",
-      "verdict": "MISMATCH",
-      "confidence": 99,
-      "reason": "The source contains live weather data for Jakarta, not gold prices in IDR or a 24-hour price change.",
+      "name": "Test instance · reserve 3 call tickets",
+      "expect": "3 OPEN tickets, 1 call left; the credits are taken on-chain at reservation",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "tickets": [
+        1,
+        2,
+        3
+      ],
+      "access": {
+        "model": 1,
+        "calls_left": 1,
+        "unlimited": false,
+        "paid": 400000000000000000,
+        "refunded": 0,
+        "open_tickets": 3,
+        "consumed": 0,
+        "epoch": 0,
+        "purchases": [
+          2
+        ],
+        "tickets": [
+          1,
+          2,
+          3
+        ]
+      },
       "pass": true
     },
     {
-      "name": "escrow: the seller of the bad listing tries to withdraw before the buyer asks for a refund",
-      "expect": "refused; 0.4 GEN frozen by the verdict",
-      "escrowBefore": {
-        "held": 400000000000000000,
-        "available": 0,
-        "withdrawable_now": 0,
-        "inside_window": 0,
-        "frozen_by_verdict": 400000000000000000,
-        "open_purchases": 1,
-        "next_release_at": 0,
-        "now": 1796060373
-      },
+      "name": "Test instance · an account that is not the listing's gateway cannot consume a ticket",
+      "expect": "consume_ticket with the right secret from another account is refused on-chain; the ticket stays OPEN",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
       "refusal": {
-        "tx": "0x2e20698fdcaf3426cc9d06c92c6469df5fccab6b423945e31307974e4c32f6c8",
+        "tx": "0x6d29cdd25d283c576fb8e4c34776b4919c61ccbf40aa579ba95396482d947f2e",
         "status": "FINALIZED",
         "consensus": "MAJORITY_AGREE",
         "execution": "FINISHED_WITH_ERROR",
+        "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+        "feeSource": "default",
         "simulationRefused": true,
         "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
+        "expectRefusal": true,
+        "instance": "test",
+        "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
         "refused": true
       },
-      "escrowAfter": {
-        "held": 400000000000000000,
-        "available": 0,
-        "withdrawable_now": 0,
-        "inside_window": 0,
-        "frozen_by_verdict": 400000000000000000,
-        "open_purchases": 1,
-        "next_release_at": 0,
-        "now": 1796060413
+      "ticket": {
+        "id": 1,
+        "buyer": "177124a11de8f87c9de18701f85118df0a9cb215",
+        "listing_id": 1,
+        "commit": "6c2950b3c5c99190fac5721cc1866dd1354ce861bac817e3406b0c4c1e7596df",
+        "state": "OPEN",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796639926,
+        "usable": true
       },
       "pass": true
     },
     {
-      "name": "partial refund: 4 credits bought, 1 consumed -> refund of the 3 unused (2 open tickets + 1 credit)",
-      "expect": "refund 0.3 GEN; seller keeps 0.1 GEN; open tickets voided",
-      "refundableBefore": "300000000000000000",
-      "refundTx": {
-        "tx": "0x6a18a3f96259ee1506a4ed3fb83da166cb8bfeb69ba367ec7b60f94d5b8851e6",
+      "name": "Test instance · the listing's gateway consumes the ticket",
+      "expect": "consume_ticket succeeds; the ticket is CONSUMED",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "consumption": {
+        "tx": "0x84080d5cf5ab8b85abed277783fff9e3d4bcda22802beb6a02877d55f81fb659",
         "status": "FINALIZED",
         "consensus": "MAJORITY_AGREE",
-        "execution": "FINISHED_WITH_RETURN"
+        "execution": "FINISHED_WITH_RETURN",
+        "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+        "feeSource": "simulated",
+        "simulationRefused": false,
+        "instance": "test",
+        "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+      },
+      "ticket": {
+        "id": 1,
+        "buyer": "177124a11de8f87c9de18701f85118df0a9cb215",
+        "listing_id": 1,
+        "commit": "6c2950b3c5c99190fac5721cc1866dd1354ce861bac817e3406b0c4c1e7596df",
+        "state": "CONSUMED",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796639926,
+        "consumed_at": 1796640062,
+        "usable": false
+      },
+      "pass": true
+    },
+    {
+      "name": "Test instance · set_listing_window changes only new purchases",
+      "expect": "window set to 7200 s: the earlier purchase keeps 3600 s, a purchase made afterwards gets 7200 s",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "deposit": {
+        "amount": "100000000000000000",
+        "before": "1400000000000000000",
+        "after": "1500000000000000000",
+        "change": "100000000000000000",
+        "arrived": true
+      },
+      "olderPurchase": {
+        "id": 2,
+        "buyer": "177124a11de8f87c9de18701f85118df0a9cb215",
+        "listing_id": 1,
+        "seller": "4a27d1c4ab93cebc5b7b082fab6aff7d6a581a85",
+        "amount": 400000000000000000,
+        "units": 4,
+        "used": 1,
+        "at": 1796639858,
+        "state": "HELD",
+        "refunded": 0,
+        "window": 3600
+      },
+      "newerPurchase": {
+        "id": 3,
+        "buyer": "177124a11de8f87c9de18701f85118df0a9cb215",
+        "listing_id": 1,
+        "seller": "4a27d1c4ab93cebc5b7b082fab6aff7d6a581a85",
+        "amount": 100000000000000000,
+        "units": 1,
+        "used": 0,
+        "at": 1796640173,
+        "state": "HELD",
+        "refunded": 0,
+        "window": 7200
+      },
+      "listingWindow": 7200,
+      "pass": true
+    },
+    {
+      "name": "Test instance · set_listing_gateway restarts the hold clock of payments still in escrow",
+      "expect": "after the gateway account changes, each held purchase is due at (change time + its own window), later than before",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "gatewayChangedAt": 1796640242,
+      "releaseDue": {
+        "first": {
+          "before": 1796643458,
+          "after": 1796643842,
+          "window": 3600
+        },
+        "second": {
+          "before": 1796647373,
+          "after": 1796647442,
+          "window": 7200
+        }
+      },
+      "gatewayNow": "37ef64aea1585f257cd01b0644a8846709bfa9cf",
+      "pass": true
+    },
+    {
+      "name": "Test instance · a ticket reserved before the change is served by the new gateway",
+      "expect": "consume_ticket from the new gateway account succeeds",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "consumption": {
+        "tx": "0x7885a2c039e669b5892e8cf0b1124261b0d3823afb09e6d8437453dcb561170d",
+        "status": "FINALIZED",
+        "consensus": "MAJORITY_AGREE",
+        "execution": "FINISHED_WITH_RETURN",
+        "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+        "feeSource": "simulated",
+        "simulationRefused": false,
+        "instance": "test",
+        "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045"
+      },
+      "ticket": {
+        "id": 2,
+        "buyer": "177124a11de8f87c9de18701f85118df0a9cb215",
+        "listing_id": 1,
+        "commit": "a64fb0ecb9fc9d3cc590061e8b9bfa3ed56133f1f97730a383db38b7fe38a498",
+        "state": "CONSUMED",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796639926,
+        "consumed_at": 1796640300,
+        "usable": false
+      },
+      "pass": true
+    },
+    {
+      "name": "Test instance · the seller cannot withdraw while payments are held and there is no verdict",
+      "expect": "withdraw is refused on-chain",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "refusal": {
+        "tx": "0xdab92ddd382d821587ee1538cbcd2855ac1c315e32f68269dcfc45d63f20ecf0",
+        "status": "FINALIZED",
+        "consensus": "MAJORITY_AGREE",
+        "execution": "FINISHED_WITH_ERROR",
+        "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+        "feeSource": "default",
+        "simulationRefused": true,
+        "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
+        "expectRefusal": true,
+        "instance": "test",
+        "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+        "refused": true
+      },
+      "pass": true
+    },
+    {
+      "name": "Test instance · verify_delivery on the metered listing",
+      "expect": "validators fetch the source and agree on MATCH",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "verdict": {
+        "verdict": "MATCH",
+        "confidence": 99,
+        "reason": "The source contains current weather data for Jakarta-area coordinates, including temperature, relative humidity, weather code, and wind speed, matching the listing.",
+        "checked_by": "177124a11de8f87c9de18701f85118df0a9cb215",
+        "at": 1796640447
+      },
+      "pass": true
+    },
+    {
+      "name": "Test instance · seller withdraw after MATCH",
+      "expect": "the 0.5 GEN of the verified listing arrives in the seller's account (eth_getBalance before/after); the paywall payment of the unverified listing stays held",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "escrowBefore": {
+        "held": 1500000000000000000,
+        "available": 0,
+        "withdrawable_now": 500000000000000000,
+        "inside_window": 1000000000000000000,
+        "frozen_by_verdict": 0,
+        "open_purchases": 3,
+        "next_release_at": 1796643384,
+        "now": 1796640498
       },
       "payout": {
-        "payee": "0xB67794f9CB939B09E897B5dddf4Ea9481c7E55Ab",
+        "payee": "0x4a27d1c4Ab93cebc5B7b082faB6aFF7d6a581a85",
+        "amount": "500000000000000000",
+        "payeeIsSender": true,
+        "before": {
+          "payee": "2999606859999995415",
+          "contract": "1500000000000000000"
+        },
+        "after": {
+          "payee": "3499480555999994592",
+          "contract": "1000000000000000000"
+        },
+        "payeeChange": "499873695999999177",
+        "contractChange": "-500000000000000000",
+        "arrived": true
+      },
+      "escrowAfter": {
+        "held": 1000000000000000000,
+        "available": 0,
+        "withdrawable_now": 0,
+        "inside_window": 1000000000000000000,
+        "frozen_by_verdict": 0,
+        "open_purchases": 1,
+        "next_release_at": 1796643384,
+        "now": 1796640564
+      },
+      "pass": true
+    },
+    {
+      "name": "Test instance · a deliberately wrong listing is sold and partly used",
+      "expect": "listing created (gold price promised, weather delivered); 4 credits bought, 3 tickets reserved, 1 consumed by its gateway",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "listingId": 3,
+      "deposit": {
+        "amount": "400000000000000000",
+        "before": "1000000000000000000",
+        "after": "1400000000000000000",
+        "change": "400000000000000000",
+        "arrived": true
+      },
+      "tickets": [
+        4,
+        5,
+        6
+      ],
+      "pass": true
+    },
+    {
+      "name": "Test instance · verify_delivery on the wrong listing",
+      "expect": "validators agree on MISMATCH",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "verdict": {
+        "verdict": "MISMATCH",
+        "confidence": 100,
+        "reason": "The source contains current weather observations, not gold spot prices per gram in Indonesian Rupiah.",
+        "checked_by": "177124a11de8f87c9de18701f85118df0a9cb215",
+        "at": 1796640812
+      },
+      "pass": true
+    },
+    {
+      "name": "Test instance · the seller of the wrong listing cannot withdraw",
+      "expect": "withdraw is refused on-chain: the payment is frozen by the verdict",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "refusal": {
+        "tx": "0xa473e54afccc9153a75136124c5c64375f377cc6fb35ca60eb7215b5dff94b98",
+        "status": "FINALIZED",
+        "consensus": "MAJORITY_AGREE",
+        "execution": "FINISHED_WITH_ERROR",
+        "to_address": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+        "feeSource": "default",
+        "simulationRefused": true,
+        "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
+        "expectRefusal": true,
+        "instance": "test",
+        "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+        "refused": true
+      },
+      "pass": true
+    },
+    {
+      "name": "Test instance · partial refund: 4 credits bought, 1 consumed -> the 3 unused are refunded",
+      "expect": "0.3 GEN arrives in the buyer's account (eth_getBalance before/after); open tickets are voided",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "refundable": "300000000000000000",
+      "payout": {
+        "payee": "0x177124a11dE8f87C9De18701f85118Df0A9cB215",
         "amount": "300000000000000000",
         "payeeIsSender": true,
         "before": {
-          "payee": "8299449027999993769",
-          "contract": "1700000000000000000"
+          "payee": "9899132595999990242",
+          "contract": "1400000000000000000"
         },
         "after": {
-          "payee": "8599322723999992946",
-          "contract": "1400000000000000000"
+          "payee": "10199006291999989419",
+          "contract": "1100000000000000000"
         },
         "payeeChange": "299873695999999177",
         "contractChange": "-300000000000000000",
         "arrived": true
       },
       "accessAfter": {
+        "model": 1,
         "calls_left": 0,
+        "unlimited": false,
+        "paid": 400000000000000000,
+        "refunded": 300000000000000000,
         "open_tickets": 0,
-        "refunded": "300000000000000000",
-        "consumed": 1
+        "consumed": 1,
+        "epoch": 1,
+        "purchases": [
+          4
+        ],
+        "tickets": [
+          4,
+          5,
+          6
+        ]
       },
-      "sellerEscrowAfter": {
+      "openTicketAfter": {
+        "id": 5,
+        "buyer": "177124a11de8f87c9de18701f85118df0a9cb215",
+        "listing_id": 3,
+        "commit": "e14959c877daf77a10872d8e6339c2b6b79e4a726e5a0b5511916642af8ba2fc",
+        "state": "OPEN",
+        "metered": true,
+        "epoch": 0,
+        "at": 1796640696,
+        "usable": false
+      },
+      "pass": true
+    },
+    {
+      "name": "Test instance · the seller keeps only the consumed call",
+      "expect": "0.1 GEN arrives in the seller's account (eth_getBalance before/after); nothing is left in escrow",
+      "instance": "test",
+      "contract": "0x48728fce9F1850FDdF377aE2344c8320CD6Cd045",
+      "escrowBefore": {
         "held": 0,
         "available": 100000000000000000,
         "withdrawable_now": 100000000000000000,
@@ -424,59 +895,19 @@
         "frozen_by_verdict": 0,
         "open_purchases": 0,
         "next_release_at": 0,
-        "now": 1796060474
-      },
-      "openTicketAfter": {
-        "id": 5,
-        "state": "OPEN",
-        "usable": false
-      },
-      "pass": true
-    },
-    {
-      "name": "a ticket voided by the refund",
-      "expect": "402, no data",
-      "http": 402,
-      "reason": "ticket was voided by a refund; nothing is reserved for it any more",
-      "consumptionTx": null,
-      "dataReleased": false,
-      "ticketId": 5,
-      "pass": true
-    },
-    {
-      "name": "second refund request",
-      "expect": "refused by the contract (nothing left to refund)",
-      "refusal": {
-        "tx": "0xead7f892b7700615c10cb6a0e49dc8af8ef228eac87de227c0645e2415590dd0",
-        "status": "FINALIZED",
-        "consensus": "MAJORITY_AGREE",
-        "execution": "FINISHED_WITH_ERROR",
-        "simulationRefused": true,
-        "simulation": "Missing or invalid parameters. Double check you have provided the correct parameters. Details: execution failed Version: viem@2.58.8",
-        "refused": true
-      },
-      "pass": true
-    },
-    {
-      "name": "the bad listing's seller withdraws the price of the one delivered call",
-      "expect": "0.1 GEN paid out, nothing left",
-      "withdrawTx": {
-        "tx": "0x2da74f1103f3da27df6121e1991fa4e59f860a75b7c6d2dbb3c0a585aa8695ef",
-        "status": "FINALIZED",
-        "consensus": "MAJORITY_AGREE",
-        "execution": "FINISHED_WITH_RETURN"
+        "now": 1796640990
       },
       "payout": {
-        "payee": "0xd441D9A40741594c643fc0Ec34a4924093E480af",
+        "payee": "0x39d29A04892Da5095DcA0F08097E1b3c2E6c6c04",
         "amount": "100000000000000000",
         "payeeIsSender": true,
         "before": {
-          "payee": "9999842743999998119",
-          "contract": "1400000000000000000"
+          "payee": "2999842743999998354",
+          "contract": "1100000000000000000"
         },
         "after": {
-          "payee": "10099716439999997296",
-          "contract": "1300000000000000000"
+          "payee": "3099716439999997531",
+          "contract": "1000000000000000000"
         },
         "payeeChange": "99873695999999177",
         "contractChange": "-100000000000000000",
@@ -490,71 +921,13 @@
         "frozen_by_verdict": 0,
         "open_purchases": 0,
         "next_release_at": 0,
-        "now": 1796060615
-      },
-      "pass": true
-    },
-    {
-      "name": "escrow: MATCH verdict on listing #1 releases that purchase before the window ends",
-      "expect": "seller withdraws exactly 1 GEN; listing #2's 0.3 GEN stays held",
-      "verdict": "MATCH",
-      "confidence": 95,
-      "escrowBefore": {
-        "held": 1300000000000000000,
-        "available": 0,
-        "withdrawable_now": 1000000000000000000,
-        "inside_window": 300000000000000000,
-        "frozen_by_verdict": 0,
-        "open_purchases": 2,
-        "next_release_at": 1796145775,
-        "now": 1796060711
-      },
-      "withdrawTx": {
-        "tx": "0xe7ded94e1ecee874c7e50957e9f07b3e0b4c82657be30d1fa47af1745d1589a1",
-        "status": "FINALIZED",
-        "consensus": "MAJORITY_AGREE",
-        "execution": "FINISHED_WITH_RETURN"
-      },
-      "payout": {
-        "payee": "0xfD7d408f5Cc0A4d507bDc41c48B4A00A8C9Fc399",
-        "amount": "1000000000000000000",
-        "payeeIsSender": true,
-        "before": {
-          "payee": "1754730553791999894419",
-          "contract": "1300000000000000000"
-        },
-        "after": {
-          "payee": "1755730427487999893596",
-          "contract": "300000000000000000"
-        },
-        "payeeChange": "999873695999999177",
-        "contractChange": "-1000000000000000000",
-        "arrived": true
-      },
-      "escrowAfter": {
-        "held": 300000000000000000,
-        "available": 0,
-        "withdrawable_now": 0,
-        "inside_window": 300000000000000000,
-        "frozen_by_verdict": 0,
-        "open_purchases": 1,
-        "next_release_at": 1796145775,
-        "now": 1796060752
+        "now": 1796641056
       },
       "pass": true
     }
   ],
-  "disputeWindowSeconds": 86400,
-  "badListingId": 4,
-  "tickets": {
-    "m1": 1,
-    "m2": 2,
-    "p1": 3,
-    "b1": 4,
-    "b2": 5,
-    "b3": 6
-  },
-  "finishedAt": "2026-11-30T17:46:11.757Z",
-  "passed": 20,
-  "failed": 0
+  "passed": 21,
+  "failed": 0,
+  "finishedAt": "2026-12-07T10:57:36.382Z",
+  "rpcRequests": 384
 }

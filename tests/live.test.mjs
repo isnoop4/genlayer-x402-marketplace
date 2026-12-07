@@ -82,14 +82,20 @@ test("a call that never answers times out instead of hanging the page", async ()
   await assert.rejects(readContractState(read, { ...fast, timeoutMs: 20, waits: [] }), /timed out/);
 });
 
-test("the recorded snapshot is complete: 4 listings, purchases, tickets, escrow and verdicts", async () => {
+test("the recorded snapshot is complete: 3 listings, purchases, tickets, escrow and verdicts", async () => {
   const recorded = JSON.parse(await readFile(path.join(ROOT, "docs", "recorded.json"), "utf-8"));
   const snap = recorded.snapshot;
   assert.ok(snap && /^\d{4}-\d\d-\d\dT/.test(snap.readAt));
-  assert.equal(snap.listings.length, 4);
+  assert.equal(snap.listings.length, 3);
   assert.equal(snap.purchases.length, Number(snap.config.purchases));
   assert.equal(snap.tickets.length, Number(snap.config.tickets));
   assert.ok(snap.escrow.length >= 1 && snap.escrow.every((s) => s.escrow && typeof s.escrow === "object"));
-  assert.equal(Object.keys(snap.verdicts).length, 4);
+  assert.equal(Object.keys(snap.verdicts).length, 3);
+  assert.equal(snap.verdicts["2"].verdict, "MATCH");
+  for (const l of snap.listings) {
+    assert.equal(l.gateway, snap.config.deployer);
+    assert.ok(l.dispute_window >= snap.config.min_dispute_window_seconds);
+    assert.ok(l.dispute_window <= snap.config.max_dispute_window_seconds);
+  }
   assert.ok(!/private|secret"\s*:|0x[0-9a-f]{64}"\s*,\s*"key/i.test(JSON.stringify(snap.config)));
 });

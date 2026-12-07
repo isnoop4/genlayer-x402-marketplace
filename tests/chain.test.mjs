@@ -123,21 +123,25 @@ test("milestone-2: one read answers an account, with the address wrapped", async
   await assert.rejects(readAccount(read, state, "nope"), /not an address/);
 });
 
-test("milestone-1 contract and the recorded snapshot map to the same shape, with the global gateway and window on every listing", async () => {
+test("milestone-2 contract and the recorded snapshot map to the same shape, with each listing carrying its own gateway and window", async () => {
   const recorded = JSON.parse(await readFile(path.join(ROOT, "docs", "recorded.json"), "utf-8"));
   const state = stateFromLegacy(recorded.snapshot, null);
-  assert.equal(state.perListing, false);
-  assert.equal(state.version, "milestone-1");
-  assert.ok(state.listings.length >= 3);
+  assert.equal(state.perListing, true);
+  assert.equal(state.version, "milestone-2");
+  assert.equal(state.listings.length, 3);
   for (const l of state.listings) {
-    assert.equal(l.gateway, recorded.snapshot.config.gateway);
-    assert.equal(l.dispute_window, recorded.snapshot.config.dispute_window_seconds);
+    assert.equal(l.gateway, recorded.snapshot.config.deployer);
+    assert.equal(l.gateway, l.seller);
+    assert.equal(l.dispute_window, recorded.seedDisputeWindowSeconds);
+    assert.ok(l.dispute_window >= recorded.snapshot.config.min_dispute_window_seconds);
+    assert.ok(l.dispute_window <= recorded.snapshot.config.max_dispute_window_seconds);
     assert.equal(l.gateway_url, "");
     assert.match(l.price_wei, /^\d+$/);
   }
-  assert.equal(state.listings[0].verdict.verdict, "MATCH");
+  assert.equal(state.listings[0].verdict, null);
+  assert.equal(state.listings[1].verdict.verdict, "MATCH");
   assert.deepEqual(state.recordedSections, []);
-  // A live milestone-1 read whose escrow section failed falls back to the snapshot for that section only.
+  // A live milestone-2 read whose escrow section failed falls back to the snapshot for that section only.
   const live = { listings: recorded.snapshot.listings, config: recorded.snapshot.config, contract_balance: "5",
     verdicts: { ok: true, data: {} }, escrow: { ok: false, data: null }, purchases: { ok: true, data: [] }, tickets: { ok: true, data: [] } };
   const mixed = stateFromLegacy(live, recorded.snapshot);
@@ -146,20 +150,24 @@ test("milestone-1 contract and the recorded snapshot map to the same shape, with
   assert.equal(mixed.listings[0].verdict, null);
 });
 
-test("milestone-1 account: one access read per listing, refundable only where something was paid", async () => {
+test("milestone-2 account: one overview read, refundable only where something was paid", async () => {
   const recorded = JSON.parse(await readFile(path.join(ROOT, "docs", "recorded.json"), "utf-8"));
   const state = stateFromLegacy(recorded.snapshot, null);
   const calls = [];
   const read = async (name, args) => {
-    calls.push(name + ":" + args[args.length - 1]);
-    if (name === "get_access") return args[1] === 2 ? JSON.stringify({ model: 1, unlimited: false, calls_left: 2, open_tickets: 0, consumed: 1, paid: 300000000000000000, refunded: 0 }) : JSON.stringify({ model: 0, unlimited: false, calls_left: 0, open_tickets: 0, consumed: 0, paid: 0, refunded: 0 });
-    if (name === "refundable") return 0n;
+    calls.push([name, args]);
+    if (name === "account_overview") return JSON.stringify({ account: "a1".repeat(20), access: [{ listing_id: 2, model: 1, unlimited: false, calls_left: 2, open_tickets: 1, consumed: 0, paid: "200000000000000000", refunded: "0", refundable: "200000000000000000", tickets: [{ id: 1, state: "OPEN", usable: true, metered: true }] }], selling: [], serving: [], escrow: { held: "0" } });
     throw new Error("unexpected " + name);
   };
   const acct = await readAccount(read, state, A);
+  assert.deepEqual(calls, [["account_overview", ["0x" + "a1".repeat(20)]]]);
   assert.deepEqual(acct.access.map((a) => a.listing_id), [2]);
-  assert.equal(calls.filter((c) => c.startsWith("refundable")).length, 1);
-  assert.equal(acct.escrow, null);
+  assert.equal(acct.access[0].refundable, "200000000000000000");
+  assert.equal(acct.access[0].calls_left, 2);
+  assert.deepEqual(acct.access[0].tickets.map((t) => [t.id, t.state, t.usable]), [[1, "OPEN", true]]);
+  assert.deepEqual(acct.selling, []);
+  assert.deepEqual(acct.serving, []);
+  assert.equal(acct.escrow.held, "0");
 });
 
 test("x402Preview names the listing's own gateway and window", () => {

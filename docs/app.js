@@ -249,6 +249,34 @@ async function reserve(listing, count) {
   return ok;
 }
 const verify = (listing) => transact("Verify source · " + listing.title, "verify_delivery", [listing.id], 0n);
+
+// One-tap data fetch: the ticket secret never leaves this browser except as
+// the header the gateway itself checks. The gateway consumes the ticket
+// on-chain and only then releases the data, so this can take 1-3 minutes.
+async function fetchData(listing, ticketId, secret, btn, out) {
+  const base = listing.gateway_url.replace(/\/+$/, "");
+  btn.disabled = true;
+  const before = btn.textContent;
+  btn.textContent = "Fetching… (1-3 min)";
+  out.hidden = false;
+  out.textContent = "Asking the gateway; it consumes ticket #" + ticketId + " on-chain before releasing data…";
+  try {
+    const r = await fetch(base + "/data/" + listing.id, {
+      headers: { "X-Ticket": String(ticketId), "X-Ticket-Secret": secret },
+    });
+    const text = await r.text();
+    let pretty = text;
+    try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch { /* keep raw */ }
+    const consumption = r.headers.get("X-Gen402-Consumption");
+    out.textContent = "HTTP " + r.status + (consumption ? " · consumption tx " + consumption : "") + "\n" + pretty;
+    if (r.ok) setTimeout(() => refresh(), 1500);
+  } catch (e) {
+    out.textContent = "Fetch failed: " + (e && e.message ? e.message : e) + " — the ticket is only burned if consumption finalized; check its state before retrying.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = before;
+  }
+}
 const refund = (listing) => transact("Refund · " + listing.title, "request_refund", [listing.id], 0n);
 const release = (ticketId) => transact("Release ticket #" + ticketId, "release_ticket", [ticketId], 0n);
 const withdraw = () => transact("Withdraw earnings", "withdraw", [], 0n);
@@ -420,10 +448,16 @@ function accessCard(row) {
       const copySecret = button("Copy secret", "ghost", () => copyText(secret.secret, copySecret));
       li.appendChild(copySecret);
       if (listing && R.safeHttpUrl(listing.gateway_url)) {
+        const out = h("pre", "ticket-data");
+        out.hidden = true;
+        const fetchBtn = button("Fetch data", "small", () => fetchData(listing, id, secret.secret, fetchBtn, out));
+        fetchBtn.disabled = busy;
+        li.appendChild(fetchBtn);
         const base = listing.gateway_url.replace(/\/+$/, "");
         const copyCurl = button("Copy request", "ghost", () => copyText(
           "curl -H 'X-Ticket: " + id + "' -H 'X-Ticket-Secret: " + secret.secret + "' '" + base + "/data/" + row.listing_id + "'", copyCurl));
         li.appendChild(copyCurl);
+        li.appendChild(out);
       }
     } else if (id && open && !secret) {
       li.appendChild(h("span", "card-hint", "secret not in this browser"));
